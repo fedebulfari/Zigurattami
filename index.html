@@ -1110,7 +1110,7 @@
                 if (e.touches && e.touches.length > 0) {
                     const touch = e.touches[0];
                     const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-                    if (touch.clientY <= 46 || touch.clientY >= vh - 56) {
+                    if (touch.clientY <= 48 || touch.clientY >= vh - 60) {
                         lastEdgeSwipeTime = now;
                     }
                 }
@@ -1141,7 +1141,7 @@
                             visibleBlurTimestamp = 0;
                             handleFocusBrokenByLeavingScreen();
                         }
-                    }, 160);
+                    }, 140);
                 }
             });
 
@@ -1155,11 +1155,11 @@
 
                     clearMobileLeaveTimers();
                     const now = Date.now();
-                    // Power-button screen lock puts document.hidden = true directly (or within <= 120ms of blur)
-                    // with zero recent touch on the screen or system edge gesture zones.
-                    const hadVisibleBlurBeforeHide = visibleBlurTimestamp > 0 && (now - visibleBlurTimestamp) > 120;
+                    // Power-button screen lock turns the screen off directly (document.hidden = true)
+                    // without a preceding visible blur or touch/edge gesture.
+                    const hadVisibleBlurBeforeHide = visibleBlurTimestamp > 0 && (now - visibleBlurTimestamp) < 2000;
                     const hadRecentEdgeGesture = (now - lastEdgeSwipeTime) < 1500;
-                    const hadRecentScreenTouch = (now - lastScreenTouchTime) < 550;
+                    const hadRecentScreenTouch = (now - lastScreenTouchTime) < 900;
 
                     visibleBlurTimestamp = 0;
 
@@ -1186,92 +1186,100 @@
         }
 
         function replayPendingShatterIfNeeded() {
-            if (!pendingShatterCoords) return;
+            if (!pendingShatterCoords || document.hidden) return;
             const coords = pendingShatterCoords;
             pendingShatterCoords = null;
-            triggerBlockShatterAnimation(coords);
+            // Short delay so the shatter animation plays right after the tab/app transition finishes
+            setTimeout(() => {
+                triggerBlockShatterAnimation(coords);
+            }, 130);
         }
 
-        async function handleFocusBrokenByLeavingScreen() {
-            if (!state.strictFocus) return;
-            if (!isRunning || currentMode !== 'focus') return;
+        function handleFocusBrokenByLeavingScreen() {
+            if (!state.strictFocus || !isRunning || currentMode !== 'focus') return;
 
-            clearMobileLeaveTimers();
-            visibleBlurTimestamp = 0;
+            // Stop timer immediately
+            isRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            endTimestamp = null;
             releaseScreenWakeLock();
 
-            const previousStreak = state.currentStreak || 0;
-            const brokenSlotIdx = (state.completedBlocks || 0) % 15;
-            const brokenCoords = ZIGGURAT_BLOCK_COORDS[brokenSlotIdx] || ZIGGURAT_BLOCK_COORDS[0];
+            // Record block shatter & streak reset
+            const targetIdx = (state.completedBlocks || 0) % 15;
+            const targetCoords = ZIGGURAT_BLOCK_COORDS[targetIdx];
 
-            // Immediately halt timer and forfeit the block under construction
-            clearInterval(timerInterval);
-            timerInterval = null;
-            isRunning = false;
-            endTimestamp = null;
+            state.failedBlocks = (state.failedBlocks || 0) + 1;
+            lastLostStreakCount = state.currentStreak || 0;
+            state.currentStreak = 0;
+            lastBlockWasLost = true;
+            lastPlacedBlockIndex = -1;
 
+            // Reset current focus block back to full duration
             totalModeSeconds = (state.durations.focus || 25) * 60;
             remainingSeconds = totalModeSeconds;
 
-            state.failedBlocks = (state.failedBlocks || 0) + 1;
-            state.currentStreak = 0;
-            lastBlockWasLost = true;
-            lastLostStreakCount = previousStreak;
-            pendingShatterCoords = brokenCoords;
-
             persistLocalState();
             playShatterChime();
+
+            // Trigger clock shake feedback
+            const clockCard = document.getElementById('clock-face-container');
+            if (clockCard) {
+                clockCard.classList.remove('streak-broken-shake');
+                clockCard.getBoundingClientRect();
+                clockCard.classList.add('streak-broken-shake');
+            }
+
             renderAll();
 
-            const card = document.getElementById('chronometer-card');
-            if (card) {
-                card.classList.remove('streak-broken-shake');
-                void card.offsetWidth;
-                card.classList.add('streak-broken-shake');
+            // If tab is currently hidden, queue the shatter animation so it plays when user returns
+            if (document.hidden) {
+                pendingShatterCoords = targetCoords;
+            } else {
+                triggerBlockShatterAnimation(targetCoords);
             }
 
-            if (!document.hidden && document.hasFocus()) {
-                replayPendingShatterIfNeeded();
-            }
-
-            await syncMyProgressToStudyRoom('broken');
+            syncMyProgressToStudyRoom('broken');
         }
 
-        window.dismissBlockLostBanner = function() {
-            lastBlockWasLost = false;
-            renderAll();
-        };
-
         // ============================================================================
-        // 3. POMODORO CHRONOMETER ENGINE & STRICT/COZY MODE TOGGLE
+        // 3. CHRONOMETER CONTROLS (START, PAUSE, RESET, MODE SWITCH & COMPLETION)
         // ============================================================================
-        window.handleStrictFocusClick = function() {
-            if (isRunning || remainingSeconds !== totalModeSeconds) {
-                showToast("Reset the timer first to change Strict Focus mode", "warning");
-                return;
+        function startTimer() {
+            if (isRunning) return;
+            if (remainingSeconds <= 0) {
+                remainingSeconds = totalModeSeconds;
             }
-            if (state.strictFocus) {
-                document.getElementById('disable-strict-modal').classList.remove('hidden');
-            } else {
-                state.strictFocus = true;
-                persistLocalState();
-                renderAll();
-                showToast("Strict Focus re-enabled!", "success");
+
+            if (currentMode === 'focus') {
+                lastBlockWasLost = false;
+                requestScreenWakeLock();
             }
-        };
 
-        window.closeDisableStrictModal = function() {
-            document.getElementById('disable-strict-modal').classList.add('hidden');
-        };
+            isRunning = true;
+            endTimestamp = Date.now() + remainingSeconds * 1000;
 
-        window.confirmDisableStrictFocus = function() {
-            closeDisableStrictModal();
-            if (isRunning || remainingSeconds !== totalModeSeconds) return;
-            state.strictFocus = false;
-            persistLocalState();
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(syncRunningTimerWithClock, 250);
+
             renderAll();
-            showToast("Cozy Focus enabled — leaving screen will not break your block", "info");
-        };
+            syncMyProgressToStudyRoom(currentMode === 'focus' ? 'studying' : 'break');
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            endTimestamp = null;
+            releaseScreenWakeLock();
+
+            renderAll();
+            syncMyProgressToStudyRoom('standby');
+        }
 
         window.toggleTimer = function() {
             if (isRunning) {
@@ -1281,179 +1289,174 @@
             }
         };
 
-        function startTimer() {
-            if (isRunning) return;
-            if (remainingSeconds <= 0) {
-                remainingSeconds = totalModeSeconds;
-            }
-
-            lastBlockWasLost = false;
-            isRunning = true;
-            endTimestamp = Date.now() + remainingSeconds * 1000;
-
-            if (currentMode === 'focus') {
-                requestScreenWakeLock();
-            }
-
-            if (state.soundEnabled && typeof Tone !== 'undefined' && Tone.context && Tone.context.state !== 'running') {
-                Tone.start().catch(() => {});
-            }
-
-            timerInterval = setInterval(() => {
-                const secsLeft = Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000));
-                remainingSeconds = secsLeft;
-                renderTimerUI();
-
-                if (remainingSeconds <= 0) {
-                    completeCurrentPhase();
-                }
-            }, 250);
-
-            renderAll();
-            syncMyProgressToStudyRoom(currentMode === 'focus' ? 'studying' : 'break');
-        }
-
-        function pauseTimer() {
-            if (!isRunning) return;
-            clearInterval(timerInterval);
-            timerInterval = null;
-            isRunning = false;
-            endTimestamp = null;
-            releaseScreenWakeLock();
-            renderAll();
-            syncMyProgressToStudyRoom('paused');
-        }
-
         window.resetCurrentTimer = function() {
-            clearInterval(timerInterval);
-            timerInterval = null;
-            isRunning = false;
-            endTimestamp = null;
-            lastBlockWasLost = false;
-            releaseScreenWakeLock();
+            pauseTimer();
             totalModeSeconds = (state.durations[currentMode] || 25) * 60;
             remainingSeconds = totalModeSeconds;
             renderAll();
-            syncMyProgressToStudyRoom('standby');
         };
 
         window.switchTimerMode = function(mode) {
             if (!['focus', 'short', 'long'].includes(mode)) return;
-            clearInterval(timerInterval);
-            timerInterval = null;
-            isRunning = false;
-            endTimestamp = null;
-            lastBlockWasLost = false;
-            releaseScreenWakeLock();
+            if (isRunning) {
+                pauseTimer();
+            }
             currentMode = mode;
-            totalModeSeconds = (state.durations[currentMode] || 25) * 60;
+            totalModeSeconds = (state.durations[mode] || 25) * 60;
             remainingSeconds = totalModeSeconds;
             renderAll();
-            syncMyProgressToStudyRoom('standby');
         };
 
-        window.adjustMinutes = function(deltaMinutes) {
+        window.adjustMinutes = function(deltaMin) {
             if (isRunning) {
-                showToast("Pause timer before adjusting minutes", "warning");
+                showToast("Pause the timer before adjusting minutes", "warning");
                 return;
             }
-            const newSeconds = Math.max(60, Math.min(180 * 60, remainingSeconds + deltaMinutes * 60));
-            remainingSeconds = newSeconds;
-            totalModeSeconds = newSeconds;
-            renderTimerUI();
+            const currentMins = Math.round(remainingSeconds / 60);
+            const nextMins = Math.max(1, Math.min(120, currentMins + deltaMin));
+            totalModeSeconds = nextMins * 60;
+            remainingSeconds = totalModeSeconds;
+            renderAll();
         };
 
-        async function completeCurrentPhase() {
-            clearInterval(timerInterval);
-            timerInterval = null;
+        function completeCurrentPhase() {
             isRunning = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
             endTimestamp = null;
             releaseScreenWakeLock();
 
-            if (currentMode === 'focus') {
-                const earnedMinutes = state.durations.focus || 25;
+            playCompletionChime();
 
-                const newlyPlacedIdx = (state.completedBlocks || 0) % 15;
-                lastPlacedBlockIndex = newlyPlacedIdx;
+            if (currentMode === 'focus') {
+                const prevBlocks = state.completedBlocks || 0;
+                const placedIdx = prevBlocks % 15;
+                const placedCoords = ZIGGURAT_BLOCK_COORDS[placedIdx];
+                const isSummit = placedIdx === 14;
+
+                state.completedBlocks = prevBlocks + 1;
+                state.currentStreak = (state.currentStreak || 0) + 1;
+                state.bestStreak = Math.max(state.bestStreak || 0, state.currentStreak);
+                state.totalFocusMinutes = (state.totalFocusMinutes || 0) + Math.max(1, Math.round(totalModeSeconds / 60));
+                lastPlacedBlockIndex = placedIdx;
                 lastBlockWasLost = false;
 
-                state.completedBlocks = (state.completedBlocks || 0) + 1;
-                state.currentStreak = (state.currentStreak || 0) + 1;
-                if (state.currentStreak > (state.bestStreak || 0)) {
-                    state.bestStreak = state.currentStreak;
-                }
-                state.totalFocusMinutes = (state.totalFocusMinutes || 0) + earnedMinutes;
-
-                // Increment active task progress
+                // Increment active task progress if selected
                 if (state.activeTaskId) {
-                    const task = state.tasks.find(t => t.id === state.activeTaskId);
-                    if (task) {
-                        task.completedPomos = (task.completedPomos || 0) + 1;
+                    const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+                    if (activeTask) {
+                        activeTask.completedPomos = (activeTask.completedPomos || 0) + 1;
                     }
                 }
 
                 persistLocalState();
-                playCompletionChime();
 
-                const placedCoords = ZIGGURAT_BLOCK_COORDS[newlyPlacedIdx] || ZIGGURAT_BLOCK_COORDS[0];
-                const isSummitComplete = newlyPlacedIdx === 14;
-                setTimeout(() => {
-                    triggerBlockCreationAnimation(placedCoords, isSummitComplete);
-                }, 40);
-
-                const nextBreak = (state.completedBlocks % 4 === 0) ? 'long' : 'short';
-                showToast(
-                    isSummitComplete
-                        ? `ZIGGURAT SUMMIT COMPLETE! Block #${state.completedBlocks} laid.`
-                        : `Stone block #${state.completedBlocks} laid! (${newlyPlacedIdx + 1}/15)`,
-                    "success"
-                );
-
-                currentMode = nextBreak;
+                // Advance to Long Break every 4 blocks, otherwise Short Break
+                const nextMode = (state.completedBlocks % 4 === 0) ? 'long' : 'short';
+                currentMode = nextMode;
                 totalModeSeconds = (state.durations[currentMode] || 5) * 60;
                 remainingSeconds = totalModeSeconds;
 
                 renderAll();
-                await syncMyProgressToStudyRoom('break');
+                triggerBlockCreationAnimation(placedCoords, isSummit);
+
+                showToast(
+                    isSummit
+                        ? "ZIGGURAT CROWNED! 15/15 blocks complete!"
+                        : `Block #${String(placedIdx + 1).padStart(2, '0')} laid on Ziggurat!`,
+                    "success"
+                );
 
                 if (state.autoAdvance) {
                     startTimer();
+                } else {
+                    syncMyProgressToStudyRoom('standby');
                 }
             } else {
                 // Break finished -> back to Focus
-                playCompletionChime();
-                showToast("Break complete! Ready for the next stone block.", "info");
-
                 currentMode = 'focus';
                 totalModeSeconds = (state.durations.focus || 25) * 60;
                 remainingSeconds = totalModeSeconds;
 
                 renderAll();
-                await syncMyProgressToStudyRoom('standby');
+                showToast("Break finished! Ready for the next Focus block.", "info");
 
                 if (state.autoAdvance) {
                     startTimer();
+                } else {
+                    syncMyProgressToStudyRoom('standby');
                 }
             }
         }
 
         // ============================================================================
-        // 4. TONE.JS SYNTHESIZED CHIMES
+        // 4. STRICT FOCUS TOGGLE, AUTO-ADVANCE, SOUND & ZIGGURAT FX ANIMATIONS
         // ============================================================================
+        window.dismissBlockLostBanner = function() {
+            lastBlockWasLost = false;
+            renderTimerUI();
+        };
+
+        window.handleStrictFocusClick = function() {
+            const canToggle = !isRunning && remainingSeconds === totalModeSeconds;
+            if (!canToggle) {
+                showToast("Reset the timer first to change Strict Focus", "warning");
+                return;
+            }
+            if (state.strictFocus) {
+                document.getElementById('disable-strict-modal').classList.remove('hidden');
+            } else {
+                state.strictFocus = true;
+                persistLocalState();
+                renderTimerUI();
+                showToast("Strict Focus enabled", "success");
+            }
+        };
+
+        window.closeDisableStrictModal = function() {
+            document.getElementById('disable-strict-modal').classList.add('hidden');
+        };
+
+        window.confirmDisableStrictFocus = function() {
+            state.strictFocus = false;
+            persistLocalState();
+            closeDisableStrictModal();
+            renderTimerUI();
+            showToast("Cozy Focus enabled — free screen switching", "info");
+        };
+
+        window.toggleAutoAdvance = function() {
+            const cb = document.getElementById('auto-advance-checkbox');
+            state.autoAdvance = Boolean(cb && cb.checked);
+            persistLocalState();
+        };
+
+        window.toggleSound = function() {
+            state.soundEnabled = !state.soundEnabled;
+            persistLocalState();
+            renderSoundIcon();
+            showToast(state.soundEnabled ? "Sound chimes enabled" : "Sound chimes muted", "info");
+        };
+
         function playCompletionChime() {
             if (!state.soundEnabled || typeof Tone === 'undefined') return;
             try {
                 const synth = new Tone.PolySynth(Tone.Synth, {
                     oscillator: { type: 'triangle' },
-                    envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.8 }
+                    envelope: { attack: 0.02, decay: 0.25, sustain: 0.15, release: 0.6 }
                 }).toDestination();
                 synth.volume.value = -8;
                 const now = Tone.now();
                 synth.triggerAttackRelease('C5', '8n', now);
                 synth.triggerAttackRelease('E5', '8n', now + 0.14);
                 synth.triggerAttackRelease('G5', '4n', now + 0.28);
+                setTimeout(() => {
+                    try { synth.dispose(); } catch (err) {}
+                }, 1400);
             } catch (e) {
-                // Ignore audio block if user hasn't interacted yet
+                // Ignore audio context restrictions before user gesture
             }
         }
 
@@ -1469,76 +1472,54 @@
                 synth.triggerAttackRelease('F#4', '16n', now);
                 synth.triggerAttackRelease('C4', '8n', now + 0.1);
                 synth.triggerAttackRelease('F#3', '4n', now + 0.22);
+                setTimeout(() => {
+                    try { synth.dispose(); } catch (err) {}
+                }, 1200);
             } catch (e) {
                 // Ignore
             }
         }
 
-        window.toggleSound = function() {
-            state.soundEnabled = !state.soundEnabled;
-            persistLocalState();
-            renderSoundIcon();
-            if (state.soundEnabled) {
-                playCompletionChime();
-            }
-        };
-
-        window.toggleAutoAdvance = function() {
-            const cb = document.getElementById('auto-advance-checkbox');
-            state.autoAdvance = Boolean(cb && cb.checked);
-            persistLocalState();
-        };
-
-        // ============================================================================
-        // 5. ZIGGURAT SVG ANIMATION ENGINE (CREATION & SHATTER)
-        // ============================================================================
         function triggerBlockCreationAnimation(coords, isSummit = false) {
             const fxLayer = document.getElementById('ziggurat-fx-layer');
             if (!fxLayer || !coords) return;
 
             const svgNs = 'http://www.w3.org/2000/svg';
-            const cx = coords.x + coords.w / 2;
-            const cy = coords.y + coords.h / 2;
 
-            // Shockwave outline
+            // Architectural shockwave ring around newly placed block
             const ring = document.createElementNS(svgNs, 'rect');
             ring.setAttribute('x', coords.x);
             ring.setAttribute('y', coords.y);
             ring.setAttribute('width', coords.w);
             ring.setAttribute('height', coords.h);
-            ring.setAttribute('rx', '1');
+            ring.setAttribute('rx', '2');
             ring.setAttribute('fill', 'none');
-            ring.setAttribute('stroke', isSummit ? '#E59838' : '#E04F33');
+            ring.setAttribute('stroke', isSummit ? '#E59838' : '#3B8A64');
             ring.setAttribute('class', 'block-shockwave-ring');
             fxLayer.appendChild(ring);
             setTimeout(() => ring.remove(), 900);
 
-            // Rising golden & terracotta dust sparks
-            const particleCount = isSummit ? 18 : 10;
-            const palette = ['#E59838', '#E04F33', '#3B8A64', '#181816'];
-            for (let i = 0; i < particleCount; i++) {
-                const spark = document.createElementNS(svgNs, 'rect');
-                const size = isSummit ? 4 : 3;
-                const startX = coords.x + Math.random() * coords.w;
-                const startY = coords.y + Math.random() * 6;
-                const dx = (Math.random() - 0.5) * (isSummit ? 64 : 38);
-                const dy = -(16 + Math.random() * (isSummit ? 42 : 24));
-
-                spark.setAttribute('x', startX.toFixed(1));
-                spark.setAttribute('y', startY.toFixed(1));
-                spark.setAttribute('width', size);
-                spark.setAttribute('height', size);
-                spark.setAttribute('fill', palette[i % palette.length]);
-                spark.setAttribute('stroke', '#181816');
-                spark.setAttribute('stroke-width', '0.6');
+            // Celebratory golden & stone particles rising upward
+            const sparkCount = isSummit ? 18 : 10;
+            const sparkColors = ['#E59838', '#F6CE7E', '#3B8A64', '#E04F33'];
+            for (let i = 0; i < sparkCount; i++) {
+                const spark = document.createElementNS(svgNs, 'circle');
+                const sx = coords.x + 4 + Math.random() * (coords.w - 8);
+                const sy = coords.y + 4 + Math.random() * (coords.h - 8);
+                spark.setAttribute('cx', sx.toFixed(1));
+                spark.setAttribute('cy', sy.toFixed(1));
+                spark.setAttribute('r', (isSummit ? 2.2 : 1.7).toString());
+                spark.setAttribute('fill', sparkColors[i % sparkColors.length]);
                 fxLayer.appendChild(spark);
 
+                const dx = (Math.random() - 0.5) * (isSummit ? 42 : 26);
+                const dy = -(16 + Math.random() * (isSummit ? 32 : 20));
                 if (spark.animate) {
                     spark.animate([
                         { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
                         { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.3)`, opacity: 0 }
                     ], {
-                        duration: 650 + Math.random() * 350,
+                        duration: 750 + Math.random() * 300,
                         easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
                         fill: 'forwards'
                     });
@@ -1554,13 +1535,12 @@
 
             if (svg) {
                 svg.classList.remove('ziggurat-shatter-recoil');
-                void svg.offsetWidth;
+                svg.getBoundingClientRect();
                 svg.classList.add('ziggurat-shatter-recoil');
             }
 
             const svgNs = 'http://www.w3.org/2000/svg';
             const cx = coords.x + coords.w / 2;
-            const cy = coords.y + coords.h / 2;
 
             // Flash highlight on broken slot
             const flash = document.createElementNS(svgNs, 'rect');
@@ -1575,11 +1555,11 @@
                 flash.animate([
                     { opacity: 0.85 },
                     { opacity: 0 }
-                ], { duration: 450, fill: 'forwards' });
+                ], { duration: 480, fill: 'forwards' });
             }
-            setTimeout(() => flash.remove(), 500);
+            setTimeout(() => flash.remove(), 520);
 
-            // 10 falling polygon stone shards
+            // 10 falling polygon stone shards (with local transformBox so rotation stays centered on each shard)
             const shardColors = ['#E04F33', '#EFECE4', '#181816', '#E59838'];
             for (let i = 0; i < 10; i++) {
                 const shard = document.createElementNS(svgNs, 'polygon');
@@ -1589,6 +1569,8 @@
                 shard.setAttribute('fill', shardColors[i % shardColors.length]);
                 shard.setAttribute('stroke', '#181816');
                 shard.setAttribute('stroke-width', '0.8');
+                shard.style.transformBox = 'fill-box';
+                shard.style.transformOrigin = 'center';
                 fxLayer.appendChild(shard);
 
                 const vx = ((sx - cx) * 1.4) + (Math.random() - 0.5) * 26;
