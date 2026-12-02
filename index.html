@@ -112,6 +112,71 @@
         .timer-running-pulse {
             animation: pulseRing 1.8s infinite ease-in-out;
         }
+        @keyframes blockDropSlam {
+            0% { transform: translateY(-28px) scale(1.12); opacity: 0.25; }
+            55% { transform: translateY(3px) scale(0.97, 1.03); opacity: 1; }
+            78% { transform: translateY(-2px) scale(1.01, 0.99); opacity: 1; }
+            100% { transform: translateY(0) scale(1, 1); opacity: 1; }
+        }
+        .block-drop-slam {
+            transform-box: fill-box;
+            transform-origin: center bottom;
+            animation: blockDropSlam 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes crackPropagate {
+            0% { stroke-dashoffset: 100; opacity: 0.4; }
+            100% { stroke-dashoffset: 0; opacity: 1; }
+        }
+        .crack-draw-anim {
+            stroke-dasharray: 100;
+            stroke-dashoffset: 0;
+            animation: crackPropagate 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes svgImpactJolt {
+            0%, 100% { transform: translate(0, 0); }
+            15% { transform: translate(-5px, 2px); }
+            30% { transform: translate(5px, -2px); }
+            45% { transform: translate(-4px, -1px); }
+            60% { transform: translate(4px, 1px); }
+            75% { transform: translate(-2px, 0); }
+        }
+        .svg-impact-jolt {
+            animation: svgImpactJolt 0.42s ease-out;
+        }
+        @keyframes shakeHard {
+            0%, 100% { transform: translateX(0); }
+            15% { transform: translateX(-8px) rotate(-0.5deg); }
+            30% { transform: translateX(8px) rotate(0.5deg); }
+            45% { transform: translateX(-6px); }
+            60% { transform: translateX(6px); }
+            75% { transform: translateX(-3px); }
+        }
+        .streak-broken-shake {
+            animation: shakeHard 0.5s ease-in-out;
+        }
+        @keyframes cozyTargetGlow {
+            0%, 100% { stroke-opacity: 0.95; filter: drop-shadow(0 0 2px rgba(229, 152, 56, 0.35)); }
+            50% { stroke-opacity: 0.55; filter: drop-shadow(0 0 6px rgba(224, 79, 51, 0.55)); }
+        }
+        .cozy-target-active {
+            animation: cozyTargetGlow 2.4s infinite ease-in-out;
+        }
+        @keyframes cozyLanternSway {
+            0%, 100% { transform: translateX(0px); }
+            50% { transform: translateX(36px); }
+        }
+        .cozy-artisan-glider {
+            animation: cozyLanternSway 3.6s infinite ease-in-out;
+        }
+        @keyframes cozyBeaconHalo {
+            0%, 100% { transform: scale(1); opacity: 0.45; }
+            50% { transform: scale(1.45); opacity: 0.15; }
+        }
+        .cozy-lantern-halo {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: cozyBeaconHalo 2s infinite ease-in-out;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-terracotta selection:text-white pb-12">
@@ -122,7 +187,7 @@
         <div class="border-b border-ink/20 bg-paperDark px-3 sm:px-6 lg:px-8 py-1 flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-inkMuted uppercase tracking-wider">
             <div class="flex items-center gap-3">
                 <span>ZIGURATTAMI // POMODORO STUDY ARCHITECTURE</span>
-                <span class="hidden md:inline">CYCLE: 25M FOCUS &bull; 5M BREAK &bull; 15M LONG</span>
+                <span id="header-strict-subtitle" class="hidden md:inline">STRICT FOCUS: LEAVING SCREEN FORFEITS BLOCK</span>
             </div>
             <div class="flex items-center gap-3">
                 <span class="inline-flex items-center gap-1.5 text-ink font-bold">
@@ -141,7 +206,7 @@
                 <div>
                     <div class="flex items-baseline gap-2">
                         <h1 class="font-bold text-xl sm:text-2xl tracking-tight text-ink uppercase leading-none">
-                            Zigur<span class="font-serif italic font-normal capitalize text-2xl sm:text-3xl text-terracotta">attami</span>
+                            Ziguratt<span class="font-serif italic font-normal lowercase text-2xl sm:text-3xl text-terracotta">ami</span>
                         </h1>
                         <span id="header-mode-badge" class="hidden sm:inline-block font-mono text-[10px] uppercase px-1.5 py-0.5 bg-paperDark border border-ink text-ink">
                             STUDY TIMER
@@ -241,7 +306,7 @@
             <section class="lg:col-span-7 space-y-5">
 
                 <!-- MODULE 01: POMODORO CHRONOMETER -->
-                <div class="bg-paperCard border border-ink shadow-tactile rounded-md overflow-hidden">
+                <div id="chronometer-card" class="bg-paperCard border border-ink shadow-tactile rounded-md overflow-hidden">
                     <!-- Header Strip -->
                     <div class="bg-paperDark border-b border-ink px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
@@ -250,8 +315,11 @@
                                 Pomodoro Chronometer
                             </h2>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <span id="cycle-counter-pill" class="font-mono text-[10px] font-bold px-2 py-0.5 bg-paper border border-ink text-ink">
+                        <div class="flex items-center gap-1.5 sm:gap-2">
+                            <span id="header-streak-pill" class="font-mono text-[10px] font-bold px-2 py-0.5 bg-amberWarm/35 border border-ink text-ink">
+                                STREAK: 0
+                            </span>
+                            <span id="cycle-counter-pill" class="hidden sm:inline-block font-mono text-[10px] font-bold px-2 py-0.5 bg-paper border border-ink text-ink">
                                 CYCLE 1 / 4
                             </span>
                             <button onclick="openSettingsModal()" title="Customize timer durations"
@@ -263,6 +331,33 @@
 
                     <!-- Mode Switcher Tabs (Focus / Short Break / Long Break) -->
                     <div class="p-4 sm:p-6">
+                        <!-- High-Contrast Streak & Block Lost Banner (Shown when user leaves screen during Focus) -->
+                        <div id="block-lost-banner" role="alert" class="hidden mb-5 p-4 rounded bg-terracotta text-paper border-2 border-ink shadow-tactile-lg">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-10 h-10 bg-ink text-paper border border-paper/40 flex items-center justify-center shrink-0 mt-0.5 text-lg">
+                                        <i class="fa-solid fa-heart-crack"></i>
+                                    </div>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
+                                                STREAK LOST // BLOCK SHATTERED
+                                            </span>
+                                            <span id="streak-lost-delta-badge" class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 bg-ink text-amberWarm border border-paper/30">
+                                                STREAK RESET TO 0
+                                            </span>
+                                        </div>
+                                        <p id="streak-lost-detail-text" class="text-xs text-paper/95 mt-1 leading-snug font-medium">
+                                            You left the screen while a Focus block was under construction. Your stone block shattered and your active Focus Streak dropped back to 0!
+                                        </p>
+                                    </div>
+                                </div>
+                                <button type="button" onclick="dismissBlockLostBanner()" class="btn-tactile px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-paper text-ink shrink-0">
+                                    Rebuild
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="grid grid-cols-3 gap-2 bg-paperDark p-1.5 rounded border border-ink mb-6">
                             <button id="mode-btn-focus" onclick="switchTimerMode('focus')"
                                 class="py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 bg-terracotta text-paper border border-ink shadow-tactile-sm">
@@ -339,7 +434,16 @@
                     </div>
 
                     <div class="px-4 py-2 bg-paperDark border-t border-ink flex flex-wrap items-center justify-between text-[10px] font-mono text-inkMuted gap-2">
-                        <span>SHORTCUTS: [SPACE] START/PAUSE &bull; [R] RESET</span>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" id="strict-focus-toggle-btn" onclick="handleStrictFocusClick()"
+                                class="btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-paper text-ink font-bold uppercase transition">
+                                <i id="strict-focus-icon" class="fa-solid fa-eye text-terracotta"></i>
+                                <span id="strict-focus-label">STRICT FOCUS: ON</span>
+                            </button>
+                            <span id="strict-focus-hint" class="text-[9px] uppercase text-inkMuted">
+                                (Configurable before start)
+                            </span>
+                        </div>
                         <label class="inline-flex items-center gap-1.5 cursor-pointer text-ink font-bold">
                             <input type="checkbox" id="auto-advance-checkbox" onchange="toggleAutoAdvance()" class="accent-terracotta w-3.5 h-3.5 border border-ink">
                             <span>AUTO-ADVANCE PHASES</span>
@@ -362,58 +466,156 @@
                     </div>
 
                     <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                        <!-- Stepped SVG Ziggurat Diagram (15 stone blocks across 5 tiers) -->
-                        <div class="sm:col-span-7 bg-paper blueprint-grid border border-ink rounded p-3 flex flex-col items-center justify-center">
+                        <!-- Stepped SVG Ziggurat Diagram (15 numbered stone blocks + live construction fill) -->
+                        <div class="sm:col-span-7 bg-paper blueprint-grid border border-ink rounded p-3 flex flex-col items-center justify-center relative">
+                            <!-- Celebration / Construction Status Callout -->
+                            <div id="zg-construction-callout" class="w-full mb-2 px-2.5 py-1 rounded bg-paperCard border border-ink/60 flex items-center justify-between text-[10px] font-mono">
+                                <span id="zg-callout-left" class="font-bold text-ink uppercase">NEXT: BLOCK #01</span>
+                                <span id="zg-callout-right" class="text-inkMuted">0 / 15 LAID</span>
+                            </div>
+
                             <svg id="ziggurat-svg" viewBox="0 0 320 175" class="w-full max-w-[300px] h-auto overflow-visible" aria-label="Stepped Study Ziggurat">
+                                <defs>
+                                    <clipPath id="zg-active-block-clip">
+                                        <rect id="zg-clip-rect" x="25" y="136" width="54" height="24" rx="1" />
+                                    </clipPath>
+                                    <linearGradient id="zg-cozy-stone-grad" x1="0%" y1="100%" x2="0%" y2="0%">
+                                        <stop offset="0%" stop-color="#D96B43" stop-opacity="0.88" />
+                                        <stop offset="65%" stop-color="#E59838" stop-opacity="0.85" />
+                                        <stop offset="100%" stop-color="#F4C26B" stop-opacity="0.95" />
+                                    </linearGradient>
+                                </defs>
+
                                 <!-- Ground Baseline -->
                                 <line x1="10" y1="162" x2="310" y2="162" stroke="#181816" stroke-width="2" />
                                 <text x="16" y="172" font-family="Space Mono, monospace" font-size="7" fill="#65625A">ELEVATION +0.00M // 15 STONE BLOCKS PER MONUMENT</text>
 
                                 <!-- Tier 1: Base Foundation (5 blocks: indices 0..4) -->
-                                <rect id="zg-block-0" x="25"  y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-1" x="79"  y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-2" x="133" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-3" x="187" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-4" x="241" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <g id="zg-group-0">
+                                    <rect id="zg-block-0" x="25" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-0" x="52" y="151" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">01</text>
+                                </g>
+                                <g id="zg-group-1">
+                                    <rect id="zg-block-1" x="79" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-1" x="106" y="151" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">02</text>
+                                </g>
+                                <g id="zg-group-2">
+                                    <rect id="zg-block-2" x="133" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-2" x="160" y="151" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">03</text>
+                                </g>
+                                <g id="zg-group-3">
+                                    <rect id="zg-block-3" x="187" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-3" x="214" y="151" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">04</text>
+                                </g>
+                                <g id="zg-group-4">
+                                    <rect id="zg-block-4" x="241" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-4" x="268" y="151" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">05</text>
+                                </g>
 
                                 <!-- Tier 2: Lower Terrace (4 blocks: indices 5..8) -->
-                                <rect id="zg-block-5" x="52"  y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-6" x="106" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-7" x="160" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-8" x="214" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <g id="zg-group-5">
+                                    <rect id="zg-block-5" x="52" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-5" x="79" y="125" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">06</text>
+                                </g>
+                                <g id="zg-group-6">
+                                    <rect id="zg-block-6" x="106" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-6" x="133" y="125" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">07</text>
+                                </g>
+                                <g id="zg-group-7">
+                                    <rect id="zg-block-7" x="160" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-7" x="187" y="125" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">08</text>
+                                </g>
+                                <g id="zg-group-8">
+                                    <rect id="zg-block-8" x="214" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-8" x="241" y="125" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">09</text>
+                                </g>
 
                                 <!-- Tier 3: Middle Terrace (3 blocks: indices 9..11) -->
-                                <rect id="zg-block-9"  x="79"  y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-10" x="133" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-11" x="187" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <g id="zg-group-9">
+                                    <rect id="zg-block-9" x="79" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-9" x="106" y="99" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">10</text>
+                                </g>
+                                <g id="zg-group-10">
+                                    <rect id="zg-block-10" x="133" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-10" x="160" y="99" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">11</text>
+                                </g>
+                                <g id="zg-group-11">
+                                    <rect id="zg-block-11" x="187" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-11" x="214" y="99" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">12</text>
+                                </g>
 
                                 <!-- Tier 4: Upper Terrace (2 blocks: indices 12..13) -->
-                                <rect id="zg-block-12" x="106" y="58" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <rect id="zg-block-13" x="160" y="58" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <g id="zg-group-12">
+                                    <rect id="zg-block-12" x="106" y="58" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-12" x="133" y="73" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">13</text>
+                                </g>
+                                <g id="zg-group-13">
+                                    <rect id="zg-block-13" x="160" y="58" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-13" x="187" y="73" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">14</text>
+                                </g>
 
                                 <!-- Tier 5: Summit Sanctuary Capstone (1 block: index 14) -->
-                                <rect id="zg-block-14" x="133" y="30" width="54" height="26" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
-                                <!-- Sanctuary Portal Detail -->
-                                <rect x="152" y="40" width="16" height="16" fill="none" stroke="#181816" stroke-width="1.2" />
-                                <!-- Summit Beacon -->
-                                <circle id="zg-sun-beacon" cx="160" cy="16" r="6" fill="#FCFBF8" stroke="#181816" stroke-width="1.5" />
+                                <g id="zg-group-14">
+                                    <rect id="zg-block-14" x="133" y="30" width="54" height="26" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                    <text id="zg-label-14" x="160" y="46" text-anchor="middle" font-family="Space Mono, monospace" font-size="8" font-weight="bold" fill="#65625A">15</text>
+                                    <circle id="zg-sun-beacon" cx="160" cy="18" r="5" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" />
+                                </g>
+
+                                <!-- Live Block-Under-Construction Progress Overlay (Cozy Layered Stone Assembly) -->
+                                <g id="zg-live-construction-layer" pointer-events="none">
+                                    <g clip-path="url(#zg-active-block-clip)">
+                                        <!-- Warm stone courses rising from bottom to top -->
+                                        <rect id="zg-live-fill-rect" x="25" y="160" width="54" height="0" fill="url(#zg-cozy-stone-grad)" />
+                                        <!-- Hand-laid masonry mortar seams -->
+                                        <g id="zg-live-mortar-lines" stroke="#FCFBF8" stroke-width="0.9" stroke-opacity="0.65"></g>
+                                        <!-- Warm glowing top working edge -->
+                                        <line id="zg-live-crest-line" x1="25" y1="160" x2="79" y2="160" stroke="#FFF8E7" stroke-width="2" stroke-opacity="0.95" />
+                                    </g>
+                                    <!-- Cozy floating artisan lantern gliding along the active stone course -->
+                                    <g id="zg-cozy-artisan-group" class="hidden">
+                                        <g id="zg-cozy-glider" class="cozy-artisan-glider">
+                                            <circle cx="9" cy="0" r="6" fill="#E59838" class="cozy-lantern-halo" />
+                                            <rect x="6" y="-3.5" width="6" height="5" rx="1" fill="#FFF8E7" stroke="#181816" stroke-width="1" />
+                                            <line x1="9" y1="-5.5" x2="9" y2="-3.5" stroke="#181816" stroke-width="1" />
+                                        </g>
+                                    </g>
+                                    <rect id="zg-target-outline" x="25" y="136" width="54" height="24" rx="1" fill="none" stroke="#E04F33" stroke-width="2" stroke-dasharray="4 2" />
+                                </g>
+
+                                <!-- Shattered Block Crack Overlay (Visible when a Focus streak is broken) -->
+                                <g id="zg-shattered-layer" class="hidden" pointer-events="none">
+                                    <rect id="zg-shattered-bg" x="25" y="136" width="54" height="24" rx="1" fill="#E04F33" fill-opacity="0.28" stroke="#E04F33" stroke-width="2.2" />
+                                    <path id="zg-shattered-crack" pathLength="100" d="M 38 136 L 48 146 L 42 152 L 54 160 M 64 136 L 55 148 L 62 155" stroke="#181816" stroke-width="2" stroke-linecap="round" fill="none" />
+                                </g>
+
+                                <!-- Dynamic FX Layer (Creation shockwaves, sparks & falling shatter rubble) -->
+                                <g id="zg-fx-layer" pointer-events="none"></g>
                             </svg>
                         </div>
 
                         <!-- Telemetry Stats -->
                         <div class="sm:col-span-5 space-y-2.5">
-                            <div class="p-3 rounded bg-paper border border-ink">
+                            <div class="p-2.5 rounded bg-paper border border-ink">
+                                <div class="font-mono text-[10px] uppercase text-inkMuted">FOCUS STREAK (UNBROKEN)</div>
+                                <div class="flex items-baseline justify-between mt-0.5">
+                                    <span id="stat-current-streak" class="font-mono font-bold text-2xl text-terracotta">0</span>
+                                    <span id="stat-best-streak" class="font-mono text-[10px] px-1.5 py-0.5 bg-amberWarm/30 border border-ink text-ink font-bold">BEST: 0</span>
+                                </div>
+                            </div>
+
+                            <div class="p-2.5 rounded bg-paper border border-ink">
                                 <div class="font-mono text-[10px] uppercase text-inkMuted">BLOCKS LAID (POMODOROS)</div>
                                 <div class="flex items-baseline justify-between mt-0.5">
-                                    <span id="stat-total-blocks" class="font-mono font-bold text-2xl text-ink">0</span>
+                                    <span id="stat-total-blocks" class="font-mono font-bold text-xl text-ink">0</span>
                                     <span id="stat-monuments-count" class="font-mono text-[10px] px-1.5 py-0.5 bg-sage-100 border border-ink text-ink font-bold">0 MONUMENTS</span>
                                 </div>
                             </div>
 
-                            <div class="p-3 rounded bg-paper border border-ink">
+                            <div class="p-2.5 rounded bg-paper border border-ink">
                                 <div class="font-mono text-[10px] uppercase text-inkMuted">DEEP STUDY TIME</div>
-                                <div class="mt-0.5">
-                                    <span id="stat-total-minutes" class="font-mono font-bold text-xl text-terracotta">0m</span>
+                                <div class="flex items-baseline justify-between mt-0.5">
+                                    <span id="stat-total-minutes" class="font-mono font-bold text-lg text-ink">0m</span>
+                                    <span id="stat-failed-blocks" class="font-mono text-[10px] px-1.5 py-0.5 bg-terracotta text-paper border border-ink font-bold">0 BROKEN</span>
                                 </div>
                             </div>
 
@@ -692,7 +894,7 @@
             </div>
             <h3 class="text-lg font-bold text-ink uppercase mb-1">Reset your Ziggurat counter?</h3>
             <p class="text-xs font-mono text-inkMuted mb-5 leading-relaxed">
-                This will reset your personal completed Pomodoro blocks and total study minutes back to zero.
+                This will reset your personal completed Pomodoro blocks, focus streak, and total study minutes back to zero.
             </p>
             <div class="flex items-center justify-end gap-2.5">
                 <button onclick="closeResetStatsModal()" class="btn-tactile px-4 py-2 rounded text-xs font-mono font-bold uppercase bg-paper text-ink">
@@ -700,6 +902,27 @@
                 </button>
                 <button onclick="executeResetStats()" class="btn-tactile px-5 py-2 rounded text-xs font-mono font-bold uppercase bg-terracotta text-paper">
                     Reset Counter
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRM DISABLING STRICT FOCUS (ONLY ALLOWED BEFORE TIMER STARTS) -->
+    <div id="disable-strict-modal" class="fixed inset-0 z-50 hidden bg-ink/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-paperCard border-2 border-ink max-w-md w-full p-6 shadow-tactile-lg rounded-md">
+            <div class="w-11 h-11 bg-amberWarm/40 text-ink border border-ink shadow-tactile-sm flex items-center justify-center text-lg mb-4">
+                <i class="fa-solid fa-mug-hot"></i>
+            </div>
+            <h3 class="text-lg font-bold text-ink uppercase mb-1">Disable Screen-Leave Interruption?</h3>
+            <p class="text-xs font-mono text-inkMuted mb-5 leading-relaxed">
+                Turning off <strong>Strict Focus</strong> switches your session to <strong>Cozy Mode</strong>: switching browser tabs or apps will no longer shatter your block or reset your streak. Once you start the timer, this setting locks until reset.
+            </p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button type="button" onclick="closeDisableStrictModal()" class="btn-tactile px-4 py-2 rounded text-xs font-mono font-bold uppercase bg-paper text-ink">
+                    Keep Strict Focus
+                </button>
+                <button type="button" onclick="confirmDisableStrictFocus()" class="btn-tactile px-5 py-2 rounded text-xs font-mono font-bold uppercase bg-amberWarm text-ink">
+                    Confirm Cozy Mode
                 </button>
             </div>
         </div>
@@ -731,6 +954,30 @@
             ? JSON.parse(__firebase_config)
             : defaultFirebaseConfig;
 
+        // Exact SVG bounding coordinates for all 15 Ziggurat stone blocks
+        const ZIGGURAT_BLOCK_COORDS = [
+            // Tier 1 (Base: 5 blocks)
+            { x: 25,  y: 136, w: 54, h: 24 },
+            { x: 79,  y: 136, w: 54, h: 24 },
+            { x: 133, y: 136, w: 54, h: 24 },
+            { x: 187, y: 136, w: 54, h: 24 },
+            { x: 241, y: 136, w: 54, h: 24 },
+            // Tier 2 (4 blocks)
+            { x: 52,  y: 110, w: 54, h: 24 },
+            { x: 106, y: 110, w: 54, h: 24 },
+            { x: 160, y: 110, w: 54, h: 24 },
+            { x: 214, y: 110, w: 54, h: 24 },
+            // Tier 3 (3 blocks)
+            { x: 79,  y: 84,  w: 54, h: 24 },
+            { x: 133, y: 84,  w: 54, h: 24 },
+            { x: 187, y: 84,  w: 54, h: 24 },
+            // Tier 4 (2 blocks)
+            { x: 106, y: 58,  w: 54, h: 24 },
+            { x: 160, y: 58,  w: 54, h: 24 },
+            // Tier 5 (Summit Capstone: 1 block)
+            { x: 133, y: 30,  w: 54, h: 26 }
+        ];
+
         // ============================================================================
         // 2. STATE MANAGEMENT (SOLO LOCALSTORAGE + OPTIONAL PRIVATE ROOM SYNC)
         // ============================================================================
@@ -740,7 +987,11 @@
             durations: { focus: 25, short: 5, long: 15 },
             autoAdvance: false,
             soundEnabled: true,
+            strictFocus: true,
             completedBlocks: 0,
+            failedBlocks: 0,
+            currentStreak: 0,
+            bestStreak: 0,
             totalStudyMinutes: 0,
             cyclePosition: 1, // 1..4 before long break
             tasks: [],
@@ -756,55 +1007,40 @@
         let isRunning = false;
         let timerInterval = null;
         let endTimestamp = null;
-
-        // Pending inline removals
+        let lastBlockWasLost = false;
+        let lastLostStreakCount = 0;
+        let justLaidBlockIndex = null;
+        let pendingShatterCoords = null;
+        let ignoreNextScreenLeave = false;
         let pendingRemoveTaskId = null;
         let pendingRemoveMemberId = null;
+        let cozySparkTickCounter = 0;
 
-        // Firebase / Room State
+        // Firebase & Shared Study Room State
         let db = null;
         let auth = null;
         let currentUser = null;
         let currentRoomId = null;
         let currentRoomData = null;
         let unsubscribeCurrentRoom = null;
-        let useLocalRoomFallback = false;
+        let useLocalMemoryFallback = false;
         let localRoomsCache = {};
 
         // ============================================================================
-        // 3. INITIALIZATION & PERSISTENCE
+        // 3. APP INITIALIZATION & LOCAL PERSISTENCE
         // ============================================================================
-        function loadLocalState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    state = { ...state, ...parsed };
-                }
-            } catch (e) {
-                console.warn("Could not read localStorage:", e);
-            }
-            remainingSeconds = state.durations[currentMode] * 60;
-            totalModeSeconds = remainingSeconds;
-        }
-
-        function persistLocalState() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            } catch (e) {
-                // Ignore storage quota errors
-            }
-        }
-
         async function initApp() {
             loadLocalState();
+            totalModeSeconds = (state.durations[currentMode] || 25) * 60;
+            remainingSeconds = totalModeSeconds;
+
+            setupStrictFocusGuard();
             setupKeyboardShortcuts();
+            renderAll();
 
             const urlParams = new URLSearchParams(window.location.search);
-            const roomFromUrl = urlParams.get('room');
+            const roomFromUrl = urlParams.get('room') || urlParams.get('event');
             currentRoomId = roomFromUrl ? roomFromUrl.trim() : null;
-
-            renderAll();
 
             try {
                 const app = initializeApp(firebaseConfig);
@@ -824,111 +1060,239 @@
                     }
                 });
             } catch (err) {
-                console.warn("Firebase offline fallback:", err.message);
-                useLocalRoomFallback = true;
+                console.warn("Firebase offline fallback active:", err.message);
+                useLocalMemoryFallback = true;
                 if (currentRoomId) {
                     subscribeToStudyRoom(currentRoomId);
                 }
             }
         }
 
-        // ============================================================================
-        // 4. SYNTHESIZED SOUND ENGINE (TONE.JS + WEB AUDIO FALLBACK)
-        // ============================================================================
-        async function playCompletionChime(completedPhase) {
-            if (!state.soundEnabled) return;
+        function loadLocalState() {
             try {
-                if (typeof Tone !== 'undefined') {
-                    await Tone.start();
-                    const synth = new Tone.PolySynth(Tone.Synth, {
-                        oscillator: { type: "triangle" },
-                        envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.9 }
-                    }).toDestination();
-                    synth.volume.value = -6;
-
-                    const now = Tone.now();
-                    if (completedPhase === 'focus') {
-                        // Warm ascending triad celebrating a completed Ziggurat block
-                        synth.triggerAttackRelease("C5", "8n", now);
-                        synth.triggerAttackRelease("E5", "8n", now + 0.14);
-                        synth.triggerAttackRelease("G5", "4n", now + 0.28);
-                    } else {
-                        // Gentle double bell signaling break is over
-                        synth.triggerAttackRelease("G4", "8n", now);
-                        synth.triggerAttackRelease("C5", "4n", now + 0.18);
-                    }
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = {
+                        ...state,
+                        ...parsed,
+                        durations: {
+                            focus: Number(parsed.durations?.focus) || 25,
+                            short: Number(parsed.durations?.short) || 5,
+                            long: Number(parsed.durations?.long) || 15
+                        },
+                        strictFocus: typeof parsed.strictFocus === 'boolean' ? parsed.strictFocus : true,
+                        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : []
+                    };
                 }
             } catch (err) {
-                console.warn("Audio chime skipped:", err);
+                console.warn("Could not read localStorage:", err);
             }
         }
 
-        window.toggleSound = function() {
-            state.soundEnabled = !state.soundEnabled;
-            persistLocalState();
-            renderHeaderState();
-            if (state.soundEnabled) {
-                playCompletionChime('short');
-                showToast("Sound chimes enabled", "info");
-            } else {
-                showToast("Sound muted", "info");
+        function persistLocalState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.warn("Could not persist localStorage:", err);
             }
-        };
+        }
+
+        function setupKeyboardShortcuts() {
+            window.addEventListener('keydown', (e) => {
+                const tag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    window.toggleTimer();
+                } else if (e.key === 'r' || e.key === 'R') {
+                    e.preventDefault();
+                    window.resetCurrentTimer();
+                }
+            });
+        }
 
         // ============================================================================
-        // 5. POMODORO CHRONOMETER ENGINE
+        // 4. STRICT FOCUS GUARD (LEAVING SCREEN SHATTERS BLOCK & RESETS STREAK)
         // ============================================================================
-        window.switchTimerMode = function(mode, autoStart = false) {
+        function setupStrictFocusGuard() {
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    handleFocusBrokenByLeavingScreen();
+                } else {
+                    replayPendingShatterIfNeeded();
+                }
+            });
+
+            window.addEventListener('blur', () => {
+                if (ignoreNextScreenLeave) {
+                    ignoreNextScreenLeave = false;
+                    return;
+                }
+                const activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+                if (activeTag === 'SELECT') return;
+                handleFocusBrokenByLeavingScreen();
+            });
+
+            window.addEventListener('focus', () => {
+                replayPendingShatterIfNeeded();
+            });
+        }
+
+        function replayPendingShatterIfNeeded() {
+            if (!pendingShatterCoords) return;
+            const coordsToPlay = pendingShatterCoords;
+            pendingShatterCoords = null;
+            requestAnimationFrame(() => {
+                triggerBlockShatterAnimation(coordsToPlay);
+            });
+        }
+
+        async function handleFocusBrokenByLeavingScreen() {
+            if (!state.strictFocus) return;
+            if (!isRunning || currentMode !== 'focus') return;
+
+            const previousStreak = state.currentStreak || 0;
+            const brokenSlotIdx = (state.completedBlocks || 0) % 15;
+            const brokenCoords = ZIGGURAT_BLOCK_COORDS[brokenSlotIdx] || ZIGGURAT_BLOCK_COORDS[0];
+
             stopTimerInterval();
-            currentMode = mode;
-            totalModeSeconds = state.durations[mode] * 60;
+            totalModeSeconds = state.durations.focus * 60;
             remainingSeconds = totalModeSeconds;
+            state.failedBlocks = (state.failedBlocks || 0) + 1;
+            state.currentStreak = 0;
+            lastBlockWasLost = true;
+            lastLostStreakCount = previousStreak;
+            justLaidBlockIndex = null;
+
+            persistLocalState();
+            playBlockLostSound();
+
+            const chronoCard = document.getElementById('chronometer-card');
+            if (chronoCard) {
+                chronoCard.classList.remove('streak-broken-shake');
+                void chronoCard.offsetWidth;
+                chronoCard.classList.add('streak-broken-shake');
+            }
+
+            const banner = document.getElementById('block-lost-banner');
+            const deltaBadge = document.getElementById('streak-lost-delta-badge');
+            const detailText = document.getElementById('streak-lost-detail-text');
+            if (deltaBadge) {
+                deltaBadge.textContent = previousStreak > 0
+                    ? `STREAK LOST: ${previousStreak} → 0`
+                    : 'STREAK RESET TO 0';
+            }
+            if (detailText) {
+                detailText.textContent = previousStreak > 0
+                    ? `You left the screen during Focus! Your stone block shattered and your ${previousStreak}-block streak was wiped out.`
+                    : `You left the screen while building a stone block! The block shattered and the timer reset.`;
+            }
+            if (banner) banner.classList.remove('hidden');
+
             renderTimerUI();
-            syncMyStatusToRoom();
+            renderZigguratAndStats();
 
-            if (autoStart) {
-                startTimer();
-            }
-        };
-
-        window.toggleTimer = function() {
-            if (isRunning) {
-                pauseTimer();
+            if (document.hidden) {
+                pendingShatterCoords = { ...brokenCoords };
             } else {
-                startTimer();
+                triggerBlockShatterAnimation(brokenCoords);
             }
+
+            await syncMyStatusToRoom();
+            showToast(
+                previousStreak > 0
+                    ? `STREAK LOST (${previousStreak} → 0)! Block shattered.`
+                    : "BLOCK SHATTERED! You left the screen.",
+                "error"
+            );
+        }
+
+        window.dismissBlockLostBanner = function() {
+            lastBlockWasLost = false;
+            lastLostStreakCount = 0;
+            const banner = document.getElementById('block-lost-banner');
+            if (banner) banner.classList.add('hidden');
+            renderZigguratAndStats();
         };
 
-        function startTimer() {
-            if (isRunning) return;
-            if (remainingSeconds <= 0) {
-                remainingSeconds = state.durations[currentMode] * 60;
-                totalModeSeconds = remainingSeconds;
+        function canToggleStrictFocus() {
+            return !isRunning && remainingSeconds === totalModeSeconds;
+        }
+
+        window.handleStrictFocusClick = function() {
+            if (!canToggleStrictFocus()) {
+                showToast("Strict Focus can only be changed at the start of a timer", "warning");
+                return;
             }
+
+            if (!state.strictFocus) {
+                state.strictFocus = true;
+                persistLocalState();
+                renderTimerUI();
+                showToast("Strict Focus enabled — leaving screen forfeits block", "info");
+                return;
+            }
+
+            document.getElementById('disable-strict-modal').classList.remove('hidden');
+        };
+
+        window.closeDisableStrictModal = function() {
+            document.getElementById('disable-strict-modal').classList.add('hidden');
+        };
+
+        window.confirmDisableStrictFocus = function() {
+            closeDisableStrictModal();
+            if (!canToggleStrictFocus()) return;
+            state.strictFocus = false;
+            persistLocalState();
+            renderTimerUI();
+            showToast("Cozy Focus enabled — screen leave won't break your block", "success");
+        };
+
+        // ============================================================================
+        // 5. POMODORO CHRONOMETER ENGINE & TACTILE SYNTH AUDIO (TONE.JS)
+        // ============================================================================
+        window.toggleTimer = async function() {
+            if (isRunning) {
+                stopTimerInterval();
+                renderTimerUI();
+                await syncMyStatusToRoom();
+                return;
+            }
+
+            if (currentMode === 'focus' && lastBlockWasLost) {
+                window.dismissBlockLostBanner();
+            }
+
+            if (remainingSeconds <= 0) {
+                totalModeSeconds = state.durations[currentMode] * 60;
+                remainingSeconds = totalModeSeconds;
+            }
+
             isRunning = true;
             endTimestamp = Date.now() + remainingSeconds * 1000;
+            cozySparkTickCounter = 0;
 
             timerInterval = setInterval(() => {
-                const diff = Math.round((endTimestamp - Date.now()) / 1000);
-                if (diff <= 0) {
-                    remainingSeconds = 0;
-                    renderTimerUI();
-                    handlePhaseComplete();
-                } else {
-                    remainingSeconds = diff;
-                    renderTimerUI();
+                const secsLeft = Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000));
+                remainingSeconds = secsLeft;
+                cozySparkTickCounter += 1;
+                renderTimerUI();
+
+                if (currentMode === 'focus' && cozySparkTickCounter % 3 === 0) {
+                    spawnCozyConstructionDust();
+                }
+
+                if (remainingSeconds <= 0) {
+                    completeCurrentPhase();
                 }
             }, 250);
 
             renderTimerUI();
-            syncMyStatusToRoom();
-        }
-
-        function pauseTimer() {
-            stopTimerInterval();
-            renderTimerUI();
-            syncMyStatusToRoom();
-        }
+            await syncMyStatusToRoom();
+        };
 
         function stopTimerInterval() {
             isRunning = false;
@@ -939,112 +1303,169 @@
             }
         }
 
-        window.resetCurrentTimer = function() {
+        async function completeCurrentPhase() {
             stopTimerInterval();
-            totalModeSeconds = state.durations[currentMode] * 60;
+            playCompletionSound();
+
+            if (currentMode === 'focus') {
+                const laidIndex = (state.completedBlocks || 0) % 15;
+                justLaidBlockIndex = laidIndex;
+                lastBlockWasLost = false;
+                lastLostStreakCount = 0;
+
+                state.completedBlocks = (state.completedBlocks || 0) + 1;
+                state.currentStreak = (state.currentStreak || 0) + 1;
+                if (state.currentStreak > (state.bestStreak || 0)) {
+                    state.bestStreak = state.currentStreak;
+                }
+                state.totalStudyMinutes = (state.totalStudyMinutes || 0) + (state.durations.focus || 25);
+
+                // Credit active task if selected
+                if (state.activeTaskId) {
+                    const task = state.tasks.find(t => t.id === state.activeTaskId);
+                    if (task) {
+                        task.completedPomos = (task.completedPomos || 0) + 1;
+                    }
+                }
+
+                const completedMonument = state.completedBlocks % 15 === 0;
+                if (completedMonument) {
+                    showToast("MONUMENT COMPLETE! 15/15 Ziggurat blocks laid!", "success");
+                } else {
+                    showToast(`Stone Block #${String(laidIndex + 1).padStart(2, '0')} laid! Streak: ${state.currentStreak}`, "success");
+                }
+
+                // Transition to Short Break or Long Break
+                if (state.cyclePosition >= 4) {
+                    state.cyclePosition = 1;
+                    switchTimerMode('long', false);
+                } else {
+                    state.cyclePosition += 1;
+                    switchTimerMode('short', false);
+                }
+            } else {
+                showToast("Break finished! Ready for next Focus block.", "info");
+                switchTimerMode('focus', false);
+            }
+
+            persistLocalState();
+            renderAll();
+            await syncMyStatusToRoom();
+
+            if (state.autoAdvance) {
+                setTimeout(() => {
+                    if (!isRunning) window.toggleTimer();
+                }, 900);
+            }
+        }
+
+        window.switchTimerMode = async function(mode, shouldSync = true) {
+            stopTimerInterval();
+            currentMode = mode;
+            totalModeSeconds = (state.durations[mode] || 25) * 60;
             remainingSeconds = totalModeSeconds;
             renderTimerUI();
-            syncMyStatusToRoom();
-            showToast("Timer reset", "info");
+            if (shouldSync) {
+                await syncMyStatusToRoom();
+            }
+        };
+
+        window.resetCurrentTimer = async function() {
+            stopTimerInterval();
+            totalModeSeconds = (state.durations[currentMode] || 25) * 60;
+            remainingSeconds = totalModeSeconds;
+            renderTimerUI();
+            await syncMyStatusToRoom();
         };
 
         window.skipToNextPhase = function() {
-            stopTimerInterval();
-            handlePhaseComplete(true);
+            if (currentMode === 'focus') {
+                if (state.cyclePosition >= 4) {
+                    state.cyclePosition = 1;
+                    switchTimerMode('long');
+                } else {
+                    state.cyclePosition += 1;
+                    switchTimerMode('short');
+                }
+            } else {
+                switchTimerMode('focus');
+            }
+            persistLocalState();
+            renderZigguratAndStats();
         };
 
-        window.adjustMinutes = function(delta) {
+        window.adjustMinutes = function(deltaMin) {
             if (isRunning) {
-                showToast("Pause timer first to adjust minutes", "warning");
+                showToast("Pause the timer first to adjust minutes", "warning");
                 return;
             }
-            const currentMins = Math.round(remainingSeconds / 60);
-            const nextMins = Math.max(1, Math.min(120, currentMins + delta));
-            remainingSeconds = nextMins * 60;
-            totalModeSeconds = remainingSeconds;
+            const nextSeconds = Math.max(60, Math.min(180 * 60, remainingSeconds + deltaMin * 60));
+            remainingSeconds = nextSeconds;
+            totalModeSeconds = nextSeconds;
             renderTimerUI();
+        };
+
+        window.toggleSound = function() {
+            state.soundEnabled = !state.soundEnabled;
+            persistLocalState();
+            renderTimerUI();
+            if (state.soundEnabled) {
+                playCompletionSound();
+            }
         };
 
         window.toggleAutoAdvance = function() {
             const cb = document.getElementById('auto-advance-checkbox');
-            state.autoAdvance = Boolean(cb.checked);
+            state.autoAdvance = Boolean(cb && cb.checked);
             persistLocalState();
         };
 
-        async function handlePhaseComplete(wasSkipped = false) {
-            stopTimerInterval();
-            const finishedMode = currentMode;
-
-            if (!wasSkipped) {
-                playCompletionChime(finishedMode);
-            }
-
-            if (finishedMode === 'focus') {
-                // Lay a new stone block on the Ziggurat!
-                const focusedMinutes = Math.max(1, Math.round(totalModeSeconds / 60));
-                state.completedBlocks += 1;
-                state.totalStudyMinutes += focusedMinutes;
-
-                // Increment active task progress if selected
-                if (state.activeTaskId) {
-                    const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
-                    if (activeTask) {
-                        activeTask.completedPomos = (activeTask.completedPomos || 0) + 1;
-                    }
-                }
-
-                // Determine if next phase is Long Break (every 4th block) or Short Break
-                const isLongBreakDue = state.cyclePosition >= 4;
-                if (isLongBreakDue) {
-                    state.cyclePosition = 1;
-                } else {
-                    state.cyclePosition += 1;
-                }
-
-                persistLocalState();
-                renderZigguratAndStats();
-                renderTasksList();
-
-                const nextPhase = isLongBreakDue ? 'long' : 'short';
-                showToast(
-                    wasSkipped
-                        ? `Block added! Switching to ${isLongBreakDue ? 'Long' : 'Short'} Break.`
-                        : `Stone block laid! Take a ${isLongBreakDue ? 'Long' : 'Short'} Break.`,
-                    "success"
-                );
-                window.switchTimerMode(nextPhase, state.autoAdvance);
-            } else {
-                // Break finished -> back to Focus
-                showToast("Break complete! Ready for the next Focus block.", "info");
-                window.switchTimerMode('focus', state.autoAdvance);
+        function playCompletionSound() {
+            if (!state.soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.6 }
+                }).toDestination();
+                synth.volume.value = -8;
+                const now = Tone.now();
+                synth.triggerAttackRelease('C5', '16n', now);
+                synth.triggerAttackRelease('E5', '16n', now + 0.11);
+                synth.triggerAttackRelease('G5', '8n', now + 0.22);
+            } catch (e) {
+                // Ignore audio context autoplay blocks
             }
         }
 
-        function setupKeyboardShortcuts() {
-            window.addEventListener('keydown', (e) => {
-                const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-
-                if (e.code === 'Space') {
-                    e.preventDefault();
-                    window.toggleTimer();
-                } else if (e.key === 'r' || e.key === 'R') {
-                    window.resetCurrentTimer();
-                }
-            });
+        function playBlockLostSound() {
+            if (!state.soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                Tone.start();
+                const synth = new Tone.Synth({
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.01, decay: 0.22, sustain: 0.05, release: 0.35 }
+                }).toDestination();
+                synth.volume.value = -10;
+                const now = Tone.now();
+                synth.triggerAttackRelease('E4', '16n', now);
+                synth.triggerAttackRelease('Bb3', '8n', now + 0.14);
+            } catch (e) {
+                // Ignore audio context autoplay blocks
+            }
         }
 
         // ============================================================================
-        // 6. STUDY SYLLABUS / TASKS MANAGEMENT
+        // 6. STUDY SYLLABUS / TASK QUEUE MANAGEMENT
         // ============================================================================
         window.handleAddTask = function(e) {
             e.preventDefault();
             const input = document.getElementById('new-task-input');
             const estSelect = document.getElementById('new-task-est');
             const title = input.value.trim();
-            const estPomos = parseInt(estSelect.value, 10) || 2;
             if (!title) return;
 
+            const estPomos = parseInt(estSelect.value, 10) || 2;
             const newTask = {
                 id: 'tsk_' + Math.random().toString(36).substring(2, 9),
                 title,
@@ -1065,15 +1486,17 @@
             syncMyStatusToRoom();
         };
 
-        window.selectActiveTask = function(taskId) {
-            state.activeTaskId = (state.activeTaskId === taskId) ? null : taskId;
+        window.selectActiveTask = async function(taskId) {
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task || task.done) return;
+            state.activeTaskId = taskId;
             persistLocalState();
             renderTasksList();
             renderTimerUI();
-            syncMyStatusToRoom();
+            await syncMyStatusToRoom();
         };
 
-        window.toggleTaskDone = function(taskId, e) {
+        window.toggleTaskDone = async function(taskId, e) {
             if (e) e.stopPropagation();
             const task = state.tasks.find(t => t.id === taskId);
             if (!task) return;
@@ -1085,7 +1508,7 @@
             persistLocalState();
             renderTasksList();
             renderTimerUI();
-            syncMyStatusToRoom();
+            await syncMyStatusToRoom();
         };
 
         window.promptRemoveTask = function(taskId, e) {
@@ -1102,82 +1525,41 @@
             document.getElementById('remove-task-banner').classList.add('hidden');
         };
 
-        window.confirmRemoveTask = function() {
+        window.confirmRemoveTask = async function() {
             const id = pendingRemoveTaskId;
             window.cancelRemoveTask();
             if (!id) return;
+
             state.tasks = state.tasks.filter(t => t.id !== id);
             if (state.activeTaskId === id) {
-                state.activeTaskId = state.tasks.length > 0 ? state.tasks[0].id : null;
+                const nextOpen = state.tasks.find(t => !t.done);
+                state.activeTaskId = nextOpen ? nextOpen.id : null;
             }
             persistLocalState();
             renderTasksList();
             renderTimerUI();
-            syncMyStatusToRoom();
+            await syncMyStatusToRoom();
         };
 
         // ============================================================================
-        // 7. PRIVATE CO-STUDY ROOMS (NO LOGIN, ?room=zg_... FIREBASE SYNC)
+        // 7. CO-STUDY PRIVATE ROOMS (?room=zg_...) & FIREBASE LIVE SYNC
         // ============================================================================
-        function getRoomDocRef(roomId) {
+        function getStudyRoomDocRef(roomId) {
             return doc(db, 'artifacts', appId, 'public', 'data', 'zigurattami_rooms', roomId);
         }
 
-        function subscribeToStudyRoom(roomId) {
-            if (unsubscribeCurrentRoom) {
-                unsubscribeCurrentRoom();
-                unsubscribeCurrentRoom = null;
-            }
-
-            if (useLocalRoomFallback) {
-                if (localRoomsCache[roomId]) {
-                    currentRoomData = localRoomsCache[roomId];
-                    renderRoomUI();
-                } else {
-                    currentRoomId = null;
-                    updateUrlParam(null);
-                    document.getElementById('not-found-alert').classList.remove('hidden');
-                    renderRoomUI();
-                }
-                return;
-            }
-
-            if (!currentUser) return;
-
-            unsubscribeCurrentRoom = onSnapshot(
-                getRoomDocRef(roomId),
-                (docSnap) => {
-                    if (!docSnap.exists()) {
-                        currentRoomId = null;
-                        currentRoomData = null;
-                        updateUrlParam(null);
-                        document.getElementById('not-found-alert').classList.remove('hidden');
-                        renderRoomUI();
-                        return;
-                    }
-                    currentRoomData = docSnap.data();
-                    renderRoomUI();
-                },
-                (err) => {
-                    console.error("Room sync error:", err);
-                    showToast("Error syncing study room", "error");
-                }
-            );
+        function getMyLiveRoomStatus() {
+            if (lastBlockWasLost && !isRunning) return 'BLOCK LOST';
+            if (!isRunning) return 'STANDBY';
+            return currentMode === 'focus' ? 'FOCUSING' : 'ON BREAK';
         }
 
-        async function saveRoomData() {
-            if (!currentRoomData || !currentRoomData.id) return;
-            if (useLocalRoomFallback) {
-                localRoomsCache[currentRoomData.id] = currentRoomData;
-                renderRoomUI();
-                return;
+        function getMyActiveTopicLabel() {
+            if (state.activeTaskId) {
+                const t = state.tasks.find(item => item.id === state.activeTaskId && !item.done);
+                if (t) return t.title;
             }
-            if (!currentUser) return;
-            try {
-                await setDoc(getRoomDocRef(currentRoomData.id), currentRoomData);
-            } catch (err) {
-                console.error("Room save error:", err);
-            }
+            return 'General Study Session';
         }
 
         window.handleCreateStudyRoom = async function(e) {
@@ -1188,40 +1570,40 @@
             const creatorName = creatorInput.value.trim();
             if (!title || !creatorName) return;
 
-            const newId = 'zg_' + Math.random().toString(36).substring(2, 10);
-            const memberId = state.myMemberId || ('m_' + Math.random().toString(36).substring(2, 9));
-
-            state.myMemberId = memberId;
+            const newRoomId = 'zg_' + Math.random().toString(36).substring(2, 10);
+            if (!state.myMemberId) {
+                state.myMemberId = 'stu_' + Math.random().toString(36).substring(2, 9);
+            }
             state.myMemberName = creatorName;
             persistLocalState();
 
-            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
             const newRoom = {
-                id: newId,
+                id: newRoomId,
                 title,
                 createdAt: Date.now(),
                 members: {
-                    [memberId]: {
-                        id: memberId,
+                    [state.myMemberId]: {
+                        id: state.myMemberId,
                         name: creatorName,
-                        status: getMyLiveStatusLabel(),
-                        topic: activeTask ? activeTask.title : 'General Study',
-                        blocks: state.completedBlocks,
+                        blocks: state.completedBlocks || 0,
+                        status: getMyLiveRoomStatus(),
+                        topic: getMyActiveTopicLabel(),
                         updatedAt: Date.now()
                     }
                 }
             };
 
-            currentRoomId = newId;
+            currentRoomId = newRoomId;
             currentRoomData = newRoom;
-            updateUrlParam(newId);
-            await saveRoomData();
+            updateRoomUrlParam(newRoomId);
 
             titleInput.value = '';
             creatorInput.value = '';
             closeRoomModal();
-            subscribeToStudyRoom(newId);
-            showToast(`Study room "${title}" created!`, "success");
+
+            await saveStudyRoomData();
+            subscribeToStudyRoom(newRoomId);
+            showToast(`Study room "${title}" created! Share the link.`, "success");
         };
 
         window.handleOpenExistingRoomCode = function(e) {
@@ -1232,12 +1614,12 @@
 
             let extractedId = raw;
             try {
-                if (raw.includes('room=')) {
+                if (raw.includes('room=') || raw.includes('event=')) {
                     const url = new URL(raw.startsWith('http') ? raw : 'https://dummy.local/' + raw);
-                    extractedId = url.searchParams.get('room') || raw;
+                    extractedId = url.searchParams.get('room') || url.searchParams.get('event') || raw;
                 }
             } catch (err) {
-                const match = raw.match(/room=([a-zA-Z0-9_-]+)/);
+                const match = raw.match(/(?:room|event)=([a-zA-Z0-9_-]+)/);
                 if (match) extractedId = match[1];
             }
 
@@ -1247,65 +1629,120 @@
             input.value = '';
             closeRoomModal();
             currentRoomId = extractedId;
-            updateUrlParam(extractedId);
+            updateRoomUrlParam(extractedId);
             subscribeToStudyRoom(extractedId);
         };
+
+        function subscribeToStudyRoom(roomId) {
+            if (unsubscribeCurrentRoom) {
+                unsubscribeCurrentRoom();
+                unsubscribeCurrentRoom = null;
+            }
+
+            if (useLocalMemoryFallback) {
+                if (localRoomsCache[roomId]) {
+                    currentRoomData = localRoomsCache[roomId];
+                    renderRoomUI();
+                } else {
+                    currentRoomId = null;
+                    updateRoomUrlParam(null);
+                    document.getElementById('not-found-alert').classList.remove('hidden');
+                    renderRoomUI();
+                }
+                return;
+            }
+
+            if (!currentUser) return;
+
+            const docRef = getStudyRoomDocRef(roomId);
+            unsubscribeCurrentRoom = onSnapshot(
+                docRef,
+                (docSnap) => {
+                    if (!docSnap.exists()) {
+                        currentRoomId = null;
+                        currentRoomData = null;
+                        updateRoomUrlParam(null);
+                        document.getElementById('not-found-alert').classList.remove('hidden');
+                        renderRoomUI();
+                        return;
+                    }
+
+                    currentRoomData = docSnap.data();
+                    renderRoomUI();
+                },
+                (err) => {
+                    console.error("Room snapshot error:", err);
+                    showToast("Error syncing study room", "error");
+                }
+            );
+        }
+
+        async function saveStudyRoomData() {
+            if (!currentRoomData || !currentRoomData.id) return;
+
+            if (useLocalMemoryFallback) {
+                localRoomsCache[currentRoomData.id] = currentRoomData;
+                renderRoomUI();
+                return;
+            }
+
+            if (!currentUser) return;
+            try {
+                await setDoc(getStudyRoomDocRef(currentRoomData.id), currentRoomData);
+            } catch (err) {
+                console.error("Save room error:", err);
+            }
+        }
 
         window.handleJoinOrUpdateRoomMember = async function(e) {
             e.preventDefault();
             if (!currentRoomData) return;
+
             const input = document.getElementById('member-name-input');
             const name = input.value.trim();
             if (!name) return;
 
-            const memberId = state.myMemberId || ('m_' + Math.random().toString(36).substring(2, 9));
-            state.myMemberId = memberId;
+            if (!state.myMemberId) {
+                state.myMemberId = 'stu_' + Math.random().toString(36).substring(2, 9);
+            }
             state.myMemberName = name;
             persistLocalState();
 
             if (!currentRoomData.members) currentRoomData.members = {};
-            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
-
-            currentRoomData.members[memberId] = {
-                id: memberId,
+            currentRoomData.members[state.myMemberId] = {
+                id: state.myMemberId,
                 name,
-                status: getMyLiveStatusLabel(),
-                topic: activeTask ? activeTask.title : 'General Study',
-                blocks: state.completedBlocks,
+                blocks: state.completedBlocks || 0,
+                status: getMyLiveRoomStatus(),
+                topic: getMyActiveTopicLabel(),
                 updatedAt: Date.now()
             };
 
-            await saveRoomData();
-            showToast(`Synced as "${name}"`, "success");
+            await saveStudyRoomData();
+            renderRoomUI();
+            showToast(`Joined study room as "${name}"`, "success");
         };
-
-        function getMyLiveStatusLabel() {
-            if (!isRunning) return 'STANDBY';
-            if (currentMode === 'focus') return 'FOCUSING';
-            return 'ON BREAK';
-        }
 
         async function syncMyStatusToRoom() {
             if (!currentRoomId || !currentRoomData || !state.myMemberId || !state.myMemberName) return;
             if (!currentRoomData.members) currentRoomData.members = {};
 
-            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
             currentRoomData.members[state.myMemberId] = {
                 id: state.myMemberId,
                 name: state.myMemberName,
-                status: getMyLiveStatusLabel(),
-                topic: activeTask ? activeTask.title : 'General Study',
-                blocks: state.completedBlocks,
+                blocks: state.completedBlocks || 0,
+                status: getMyLiveRoomStatus(),
+                topic: getMyActiveTopicLabel(),
                 updatedAt: Date.now()
             };
-            await saveRoomData();
+
+            await saveStudyRoomData();
         }
 
         window.promptRemoveMember = function(memberId) {
-            const member = currentRoomData?.members?.[memberId];
-            if (!member) return;
+            if (!currentRoomData || !currentRoomData.members?.[memberId]) return;
             pendingRemoveMemberId = memberId;
-            document.getElementById('remove-member-banner-name').textContent = member.name;
+            document.getElementById('remove-member-banner-name').textContent = `"${currentRoomData.members[memberId].name}"`;
             document.getElementById('remove-member-banner').classList.remove('hidden');
         };
 
@@ -1315,26 +1752,15 @@
         };
 
         window.confirmRemoveMember = async function() {
-            const id = pendingRemoveMemberId;
+            const memberId = pendingRemoveMemberId;
             window.cancelRemoveMember();
-            if (!id || !currentRoomData?.members?.[id]) return;
+            if (!memberId || !currentRoomData || !currentRoomData.members?.[memberId]) return;
 
-            const removedName = currentRoomData.members[id].name;
-            delete currentRoomData.members[id];
-            await saveRoomData();
-            showToast(`Removed "${removedName}" from room`, "info");
-        };
-
-        window.goSoloMode = function(e) {
-            if (e) e.preventDefault();
-            if (unsubscribeCurrentRoom) {
-                unsubscribeCurrentRoom();
-                unsubscribeCurrentRoom = null;
-            }
-            currentRoomId = null;
-            currentRoomData = null;
-            updateUrlParam(null);
+            const removedName = currentRoomData.members[memberId].name;
+            delete currentRoomData.members[memberId];
+            await saveStudyRoomData();
             renderRoomUI();
+            showToast(`Removed "${removedName}" from room`, "info");
         };
 
         window.shareOrCopyRoomLink = async function() {
@@ -1352,12 +1778,12 @@
                 try {
                     await navigator.share({
                         title: `Zigurattami // ${currentRoomData?.title || 'Study Room'}`,
-                        text: 'Join my Pomodoro study session on Zigurattami:',
+                        text: 'Join my Pomodoro study room on Zigurattami:',
                         url: shareUrl
                     });
                     return;
                 } catch (err) {
-                    // Fallback to clipboard
+                    // Fallback to clipboard copy
                 }
             }
 
@@ -1369,6 +1795,18 @@
             document.body.removeChild(tempInput);
 
             showToast("Private study room link copied!", "success");
+        };
+
+        window.goSoloMode = function(e) {
+            if (e) e.preventDefault();
+            if (unsubscribeCurrentRoom) {
+                unsubscribeCurrentRoom();
+                unsubscribeCurrentRoom = null;
+            }
+            currentRoomId = null;
+            currentRoomData = null;
+            updateRoomUrlParam(null);
+            renderRoomUI();
         };
 
         window.confirmDeleteRoom = function() {
@@ -1391,24 +1829,31 @@
                 unsubscribeCurrentRoom = null;
             }
 
-            if (useLocalRoomFallback) {
+            if (useLocalMemoryFallback) {
                 delete localRoomsCache[idToDelete];
-            } else if (currentUser) {
-                try {
-                    await deleteDoc(getRoomDocRef(idToDelete));
-                } catch (err) {
-                    console.error("Delete room error:", err);
-                }
+                currentRoomId = null;
+                currentRoomData = null;
+                updateRoomUrlParam(null);
+                renderRoomUI();
+                showToast("Study room deleted", "info");
+                return;
             }
 
-            currentRoomId = null;
-            currentRoomData = null;
-            updateUrlParam(null);
-            renderRoomUI();
-            showToast("Study room deleted", "info");
+            if (!currentUser) return;
+            try {
+                await deleteDoc(getStudyRoomDocRef(idToDelete));
+                currentRoomId = null;
+                currentRoomData = null;
+                updateRoomUrlParam(null);
+                renderRoomUI();
+                showToast("Study room permanently deleted", "info");
+            } catch (err) {
+                console.error("Delete room error:", err);
+                showToast("Error deleting room", "error");
+            }
         };
 
-        function updateUrlParam(roomId) {
+        function updateRoomUrlParam(roomId) {
             try {
                 const url = new URL(window.location.href);
                 if (roomId) {
@@ -1418,170 +1863,550 @@
                 }
                 window.history.replaceState({}, '', url.toString());
             } catch (e) {
-                // Ignore sandboxed iframe history limits
+                // Ignore iframe history restriction
             }
         }
 
         // ============================================================================
-        // 8. UI RENDERING (TIMER, ZIGGURAT MONUMENT, TASKS & ROOM ROSTER)
+        // 8. RENDERING & ARCHITECTURAL BLOCK ANIMATIONS
         // ============================================================================
         function renderAll() {
-            renderHeaderState();
             renderTimerUI();
             renderZigguratAndStats();
             renderTasksList();
             renderRoomUI();
         }
 
-        function renderHeaderState() {
-            const soundIcon = document.getElementById('sound-icon');
-            if (state.soundEnabled) {
-                soundIcon.className = 'fa-solid fa-volume-high text-ink';
-            } else {
-                soundIcon.className = 'fa-solid fa-volume-xmark text-terracotta';
-            }
-            const autoCb = document.getElementById('auto-advance-checkbox');
-            if (autoCb) autoCb.checked = Boolean(state.autoAdvance);
-        }
-
         function renderTimerUI() {
-            // Mode Buttons Styling
-            const modes = ['focus', 'short', 'long'];
-            const activeStyles = {
-                focus: 'bg-terracotta text-paper border border-ink shadow-tactile-sm',
-                short: 'bg-sage-500 text-paper border border-ink shadow-tactile-sm',
-                long: 'bg-cobalt text-paper border border-ink shadow-tactile-sm'
-            };
-
-            modes.forEach(m => {
-                const btn = document.getElementById(`mode-btn-${m}`);
-                if (!btn) return;
-                if (m === currentMode) {
-                    btn.className = `py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 ${activeStyles[m]}`;
-                } else {
-                    btn.className = 'py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 text-ink hover:bg-paper';
-                }
-            });
-
-            // Clock Digits & Document Title
             const mins = Math.floor(remainingSeconds / 60);
             const secs = remainingSeconds % 60;
             const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
-            const timerEl = document.getElementById('timer-display');
-            timerEl.textContent = formatted;
+            const timerDisplay = document.getElementById('timer-display');
+            timerDisplay.textContent = formatted;
             if (isRunning) {
-                timerEl.classList.add('timer-running-pulse');
+                timerDisplay.classList.add('timer-running-pulse');
             } else {
-                timerEl.classList.remove('timer-running-pulse');
+                timerDisplay.classList.remove('timer-running-pulse');
             }
 
-            const modeShort = currentMode === 'focus' ? 'FOCUS' : (currentMode === 'short' ? 'BREAK' : 'REST');
-            document.title = `${formatted} [${modeShort}] // Zigurattami`;
+            // Update browser tab title
+            const modeLabel = currentMode === 'focus' ? 'FOCUS' : (currentMode === 'short' ? 'SHORT BREAK' : 'LONG BREAK');
+            document.title = `${formatted} // ${modeLabel} — ZIGURATTAMI`;
 
-            // Progress Bar
+            // Mode tab buttons
+            const modeStyles = {
+                focus: 'bg-terracotta text-paper border border-ink shadow-tactile-sm',
+                short: 'bg-sage-500 text-paper border border-ink shadow-tactile-sm',
+                long:  'bg-cobalt text-paper border border-ink shadow-tactile-sm'
+            };
+            const inactiveStyle = 'text-ink hover:bg-paper';
+
+            ['focus', 'short', 'long'].forEach(m => {
+                const btn = document.getElementById(`mode-btn-${m}`);
+                if (!btn) return;
+                btn.className = `py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 ${
+                    currentMode === m ? modeStyles[m] : inactiveStyle
+                }`;
+            });
+
+            // Progress bar
             const pct = totalModeSeconds > 0
                 ? Math.min(100, Math.max(0, ((totalModeSeconds - remainingSeconds) / totalModeSeconds) * 100))
                 : 0;
             const barEl = document.getElementById('timer-progress-bar');
             barEl.style.width = `${pct}%`;
-            if (currentMode === 'focus') {
-                barEl.className = 'h-full bg-terracotta transition-all duration-300';
-            } else if (currentMode === 'short') {
-                barEl.className = 'h-full bg-sage-500 transition-all duration-300';
-            } else {
-                barEl.className = 'h-full bg-cobalt transition-all duration-300';
-            }
+            barEl.className = `h-full transition-all duration-300 ${
+                currentMode === 'focus' ? 'bg-terracotta' : (currentMode === 'short' ? 'bg-sage-500' : 'bg-cobalt')
+            }`;
 
-            // Status & Preset Tags
-            document.getElementById('clock-status-tag').textContent = isRunning
-                ? `ACTIVE // ${modeShort} IN PROGRESS`
-                : `PAUSED // ${modeShort} READY`;
-            document.getElementById('clock-preset-tag').textContent = `${state.durations[currentMode]}:00 TARGET`;
-            document.getElementById('cycle-counter-pill').textContent = `CYCLE ${state.cyclePosition} / 4`;
-
-            // Start / Pause Button
-            const spBtn = document.getElementById('start-pause-btn');
-            const spIcon = document.getElementById('start-pause-icon');
-            const spLabel = document.getElementById('start-pause-label');
+            // Start / Pause button
+            const startBtn = document.getElementById('start-pause-btn');
+            const startIcon = document.getElementById('start-pause-icon');
+            const startLabel = document.getElementById('start-pause-label');
 
             if (isRunning) {
-                spBtn.className = 'col-span-8 btn-tactile py-3.5 px-4 rounded bg-ink text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5';
-                spIcon.className = 'fa-solid fa-pause';
-                spLabel.textContent = 'Pause';
+                startBtn.className = 'col-span-8 btn-tactile py-3.5 px-4 rounded bg-ink text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5';
+                startIcon.className = 'fa-solid fa-pause';
+                startLabel.textContent = 'Pause';
             } else {
-                const btnBg = currentMode === 'focus' ? 'bg-terracotta' : (currentMode === 'short' ? 'bg-sage-500' : 'bg-cobalt');
-                spBtn.className = `col-span-8 btn-tactile py-3.5 px-4 rounded ${btnBg} text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5`;
-                spIcon.className = 'fa-solid fa-play';
-                spLabel.textContent = currentMode === 'focus' ? 'Start Focus' : 'Start Break';
+                const btnColor = currentMode === 'focus' ? 'bg-terracotta' : (currentMode === 'short' ? 'bg-sage-500' : 'bg-cobalt');
+                startBtn.className = `col-span-8 btn-tactile py-3.5 px-4 rounded ${btnColor} text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5`;
+                startIcon.className = 'fa-solid fa-play';
+                startLabel.textContent = currentMode === 'focus' ? 'Start Focus' : 'Start Break';
             }
 
-            // Active Task Banner
-            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
-            const taskTitleEl = document.getElementById('active-task-title-text');
-            const taskBadgeEl = document.getElementById('active-task-pomo-badge');
-            if (activeTask) {
-                taskTitleEl.textContent = activeTask.title;
-                taskBadgeEl.textContent = `${activeTask.completedPomos || 0}/${activeTask.estPomos} blocks`;
-            } else {
-                taskTitleEl.textContent = 'General Focus Session';
-                taskBadgeEl.textContent = `${state.completedBlocks} total`;
+            // Status tags
+            document.getElementById('clock-status-tag').textContent = isRunning
+                ? `ACTIVE // ${modeLabel}`
+                : `PAUSED // ${modeLabel}`;
+            document.getElementById('clock-preset-tag').textContent = `${state.durations[currentMode]}:00 MIN`;
+            document.getElementById('cycle-counter-pill').textContent = `CYCLE ${state.cyclePosition} / 4`;
+
+            // Active task banner
+            const activeTask = state.activeTaskId
+                ? state.tasks.find(t => t.id === state.activeTaskId && !t.done)
+                : null;
+            document.getElementById('active-task-title-text').textContent = activeTask ? activeTask.title : 'General Focus Session';
+            document.getElementById('active-task-pomo-badge').textContent = activeTask
+                ? `${activeTask.completedPomos || 0}/${activeTask.estPomos} blocks`
+                : `${state.completedBlocks || 0} total blocks`;
+
+            // Sound icon & Auto-advance checkbox
+            const soundIcon = document.getElementById('sound-icon');
+            soundIcon.className = state.soundEnabled
+                ? 'fa-solid fa-volume-high text-ink'
+                : 'fa-solid fa-volume-xmark text-inkMuted';
+            document.getElementById('auto-advance-checkbox').checked = Boolean(state.autoAdvance);
+
+            // Strict Focus toggle button (editable only at the very start of a timer)
+            const strictBtn = document.getElementById('strict-focus-toggle-btn');
+            const strictIcon = document.getElementById('strict-focus-icon');
+            const strictLabel = document.getElementById('strict-focus-label');
+            const strictHint = document.getElementById('strict-focus-hint');
+            const headerSubtitle = document.getElementById('header-strict-subtitle');
+            const canToggleStrict = canToggleStrictFocus();
+
+            if (strictBtn && strictIcon && strictLabel && strictHint) {
+                strictBtn.disabled = !canToggleStrict;
+                if (state.strictFocus) {
+                    strictBtn.className = 'btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-paper text-ink font-bold uppercase transition';
+                    strictIcon.className = 'fa-solid fa-eye text-terracotta';
+                    strictLabel.textContent = 'STRICT FOCUS: ON';
+                } else {
+                    strictBtn.className = 'btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amberWarm/35 text-ink font-bold uppercase transition';
+                    strictIcon.className = 'fa-solid fa-mug-hot text-sage-700';
+                    strictLabel.textContent = 'COZY FOCUS: FREE SCREEN';
+                }
+                strictHint.textContent = canToggleStrict
+                    ? '(Tap to change before start)'
+                    : '(Locked during session)';
             }
+
+            if (headerSubtitle) {
+                headerSubtitle.textContent = state.strictFocus
+                    ? 'STRICT FOCUS: LEAVING SCREEN FORFEITS BLOCK'
+                    : 'COZY FOCUS: SCREEN SWITCHING ALLOWED';
+            }
+
+            // Sync live block construction progress inside the SVG Ziggurat
+            updateLiveBlockConstructionVisual(pct);
         }
 
         function renderZigguratAndStats() {
             const totalBlocks = state.completedBlocks || 0;
+            const failedBlocks = state.failedBlocks || 0;
+            const currentStreak = state.currentStreak || 0;
+            const bestStreak = state.bestStreak || 0;
             const totalMins = state.totalStudyMinutes || 0;
-            const completedMonuments = Math.floor(totalBlocks / 15);
-            const currentMonumentBlocks = totalBlocks % 15;
-            // If user just finished block 15, 30, etc., show full 15/15 monument until next block starts
-            const displayFilled = (totalBlocks > 0 && currentMonumentBlocks === 0) ? 15 : currentMonumentBlocks;
+            const monuments = Math.floor(totalBlocks / 15);
+            const blocksInCurrentMonument = totalBlocks % 15;
+            const displayFilled = (totalBlocks > 0 && blocksInCurrentMonument === 0) ? 15 : blocksInCurrentMonument;
 
-            // Color palette per tier
+            // Update telemetry counters
+            document.getElementById('stat-current-streak').textContent = currentStreak;
+            document.getElementById('stat-best-streak').textContent = `BEST: ${bestStreak}`;
+            document.getElementById('header-streak-pill').textContent = `STREAK: ${currentStreak}`;
+            document.getElementById('stat-total-blocks').textContent = totalBlocks;
+            document.getElementById('stat-monuments-count').textContent = `${monuments} ${monuments === 1 ? 'MONUMENT' : 'MONUMENTS'}`;
+
+            const hrs = Math.floor(totalMins / 60);
+            const remMins = totalMins % 60;
+            document.getElementById('stat-total-minutes').textContent = hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`;
+            document.getElementById('stat-failed-blocks').textContent = `${failedBlocks} BROKEN`;
+
+            // Tier rank badge
+            const rankBadge = document.getElementById('ziggurat-rank-badge');
+            if (displayFilled === 15) {
+                rankBadge.textContent = 'TIER 5 // SUMMIT SANCTUARY';
+            } else if (displayFilled >= 12) {
+                rankBadge.textContent = 'TIER 4 // UPPER TERRACE';
+            } else if (displayFilled >= 9) {
+                rankBadge.textContent = 'TIER 3 // MIDDLE TERRACE';
+            } else if (displayFilled >= 5) {
+                rankBadge.textContent = 'TIER 2 // LOWER TERRACE';
+            } else {
+                rankBadge.textContent = 'TIER 1 // FOUNDATION';
+            }
+
+            // Tier stone colors
             const tierColors = [
-                '#E59838', // Tier 1 (0..4): Warm Amber sandstone
-                '#94C9AE', // Tier 2 (5..8): Sage 300
-                '#3B8A64', // Tier 3 (9..11): Sage 500
-                '#2046C7', // Tier 4 (12..13): Cobalt
-                '#E04F33'  // Tier 5 (14): Terracotta Capstone
+                '#DCECE3', // Tier 1: Sage 100
+                '#94C9AE', // Tier 2: Sage 300
+                '#3B8A64', // Tier 3: Sage 500
+                '#2046C7', // Tier 4: Cobalt
+                '#E59838'  // Tier 5: Warm Amber Gold Capstone
             ];
 
             for (let i = 0; i < 15; i++) {
                 const rect = document.getElementById(`zg-block-${i}`);
+                const label = document.getElementById(`zg-label-${i}`);
+                const group = document.getElementById(`zg-group-${i}`);
                 if (!rect) continue;
+
+                if (group) {
+                    group.classList.remove('block-drop-slam');
+                    if (justLaidBlockIndex === i) {
+                        void group.offsetWidth;
+                        group.classList.add('block-drop-slam');
+                    }
+                }
+
                 if (i < displayFilled) {
                     let color = tierColors[0];
-                    if (i >= 14) color = tierColors[4];
-                    else if (i >= 12) color = tierColors[3];
-                    else if (i >= 9) color = tierColors[2];
-                    else if (i >= 5) color = tierColors[1];
+                    let textColor = '#181816';
+                    if (i >= 14) { color = tierColors[4]; textColor = '#FCFBF8'; }
+                    else if (i >= 12) { color = tierColors[3]; textColor = '#FCFBF8'; }
+                    else if (i >= 9) { color = tierColors[2]; textColor = '#FCFBF8'; }
+                    else if (i >= 5) { color = tierColors[1]; textColor = '#181816'; }
                     rect.setAttribute('fill', color);
+                    if (label) label.setAttribute('fill', textColor);
                 } else {
                     rect.setAttribute('fill', '#FCFBF8');
+                    if (label) label.setAttribute('fill', '#65625A');
+                }
+            }
+
+            const laidIdxToAnimate = justLaidBlockIndex;
+            justLaidBlockIndex = null;
+            if (laidIdxToAnimate !== null) {
+                const laidCoords = ZIGGURAT_BLOCK_COORDS[laidIdxToAnimate];
+                if (laidCoords) {
+                    triggerBlockCreateAnimation(laidCoords, laidIdxToAnimate === 14);
                 }
             }
 
             const beacon = document.getElementById('zg-sun-beacon');
             if (beacon) {
-                beacon.setAttribute('fill', displayFilled === 15 ? '#E59838' : '#FCFBF8');
+                beacon.setAttribute('fill', displayFilled === 15 ? '#E04F33' : '#FCFBF8');
             }
 
-            // Rank Badge
-            const rankBadge = document.getElementById('ziggurat-rank-badge');
-            if (displayFilled === 0) rankBadge.textContent = 'TIER 0 // FOUNDATION';
-            else if (displayFilled <= 5) rankBadge.textContent = 'TIER 1 // BASE TERRACE';
-            else if (displayFilled <= 9) rankBadge.textContent = 'TIER 2 // LOWER STEP';
-            else if (displayFilled <= 12) rankBadge.textContent = 'TIER 3 // HIGH COLONNADE';
-            else if (displayFilled <= 14) rankBadge.textContent = 'TIER 4 // UPPER SANCTUARY';
-            else rankBadge.textContent = 'TIER 5 // SUMMIT COMPLETE';
+            const pct = totalModeSeconds > 0
+                ? Math.min(100, Math.max(0, ((totalModeSeconds - remainingSeconds) / totalModeSeconds) * 100))
+                : 0;
+            updateLiveBlockConstructionVisual(pct);
+        }
 
-            // Numeric Stats
-            document.getElementById('stat-total-blocks').textContent = totalBlocks;
-            document.getElementById('stat-monuments-count').textContent = `${completedMonuments} ${completedMonuments === 1 ? 'MONUMENT' : 'MONUMENTS'}`;
+        function updateLiveBlockConstructionVisual(progressPct) {
+            const totalBlocks = state.completedBlocks || 0;
+            const nextIndex = totalBlocks % 15;
+            const coords = ZIGGURAT_BLOCK_COORDS[nextIndex] || ZIGGURAT_BLOCK_COORDS[0];
 
-            const hrs = Math.floor(totalMins / 60);
-            const remMins = totalMins % 60;
-            document.getElementById('stat-total-minutes').textContent = hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`;
+            const calloutLeft = document.getElementById('zg-callout-left');
+            const calloutRight = document.getElementById('zg-callout-right');
+            const clipRect = document.getElementById('zg-clip-rect');
+            const liveFillRect = document.getElementById('zg-live-fill-rect');
+            const mortarLines = document.getElementById('zg-live-mortar-lines');
+            const crestLine = document.getElementById('zg-live-crest-line');
+            const artisanGroup = document.getElementById('zg-cozy-artisan-group');
+            const targetOutline = document.getElementById('zg-target-outline');
+            const shatteredLayer = document.getElementById('zg-shattered-layer');
+            const shatteredBg = document.getElementById('zg-shattered-bg');
+            const shatteredCrack = document.getElementById('zg-shattered-crack');
+
+            // Position clip & outline on the active target block
+            if (clipRect) {
+                clipRect.setAttribute('x', coords.x);
+                clipRect.setAttribute('y', coords.y);
+                clipRect.setAttribute('width', coords.w);
+                clipRect.setAttribute('height', coords.h);
+            }
+            if (targetOutline) {
+                targetOutline.setAttribute('x', coords.x);
+                targetOutline.setAttribute('y', coords.y);
+                targetOutline.setAttribute('width', coords.w);
+                targetOutline.setAttribute('height', coords.h);
+                if (isRunning && currentMode === 'focus') {
+                    targetOutline.classList.add('cozy-target-active');
+                    targetOutline.setAttribute('stroke', '#E59838');
+                } else {
+                    targetOutline.classList.remove('cozy-target-active');
+                    targetOutline.setAttribute('stroke', '#E04F33');
+                }
+            }
+
+            // Fill stone courses progressively from bottom to top while Focus is active
+            const fillPct = currentMode === 'focus' ? progressPct : 0;
+            const fillHeight = (coords.h * fillPct) / 100;
+            const fillTopY = coords.y + (coords.h - fillHeight);
+
+            if (liveFillRect) {
+                liveFillRect.setAttribute('x', coords.x);
+                liveFillRect.setAttribute('y', fillTopY);
+                liveFillRect.setAttribute('width', coords.w);
+                liveFillRect.setAttribute('height', fillHeight);
+            }
+
+            // Render hand-laid stone courses & mortar joints inside the rising block
+            if (mortarLines) {
+                if (fillHeight > 2) {
+                    const rowStep = 6;
+                    let linesMarkup = '';
+                    for (let offset = rowStep; offset < coords.h; offset += rowStep) {
+                        const rowY = coords.y + coords.h - offset;
+                        linesMarkup += `<line x1="${coords.x}" y1="${rowY}" x2="${coords.x + coords.w}" y2="${rowY}" />`;
+                        const jointOffset = (Math.floor(offset / rowStep) % 2 === 0) ? 18 : 34;
+                        linesMarkup += `<line x1="${coords.x + jointOffset}" y1="${rowY}" x2="${coords.x + jointOffset}" y2="${rowY + rowStep}" />`;
+                    }
+                    mortarLines.innerHTML = linesMarkup;
+                } else {
+                    mortarLines.innerHTML = '';
+                }
+            }
+
+            if (crestLine) {
+                if (fillHeight > 0.5 && fillPct < 100) {
+                    crestLine.setAttribute('x1', coords.x);
+                    crestLine.setAttribute('y1', fillTopY);
+                    crestLine.setAttribute('x2', coords.x + coords.w);
+                    crestLine.setAttribute('y2', fillTopY);
+                    crestLine.classList.remove('hidden');
+                } else {
+                    crestLine.classList.add('hidden');
+                }
+            }
+
+            // Position cozy floating lantern right on top of the active stone course while focusing
+            if (artisanGroup) {
+                if (isRunning && currentMode === 'focus') {
+                    artisanGroup.classList.remove('hidden');
+                    artisanGroup.setAttribute('transform', `translate(${coords.x}, ${fillTopY})`);
+                } else {
+                    artisanGroup.classList.add('hidden');
+                }
+            }
+
+            // Show or hide shattered crack overlay
+            if (shatteredLayer && shatteredBg && shatteredCrack) {
+                if (lastBlockWasLost && !isRunning) {
+                    shatteredLayer.classList.remove('hidden');
+                    shatteredBg.setAttribute('x', coords.x);
+                    shatteredBg.setAttribute('y', coords.y);
+                    shatteredBg.setAttribute('width', coords.w);
+                    shatteredBg.setAttribute('height', coords.h);
+                    const x0 = coords.x;
+                    const y0 = coords.y;
+                    const h = coords.h;
+                    shatteredCrack.setAttribute(
+                        'd',
+                        `M ${x0 + 13} ${y0} L ${x0 + 23} ${y0 + 10} L ${x0 + 17} ${y0 + 16} L ${x0 + 29} ${y0 + h} M ${x0 + 39} ${y0} L ${x0 + 30} ${y0 + 12} L ${x0 + 37} ${y0 + h - 4}`
+                    );
+                } else {
+                    shatteredLayer.classList.add('hidden');
+                }
+            }
+
+            // Update callout bar above Ziggurat SVG
+            if (calloutLeft && calloutRight) {
+                const blockNum = String(nextIndex + 1).padStart(2, '0');
+                if (lastBlockWasLost && !isRunning) {
+                    calloutLeft.textContent = `BLOCK #${blockNum} SHATTERED`;
+                    calloutLeft.className = 'font-bold text-terracotta uppercase';
+                    calloutRight.textContent = 'STREAK: 0';
+                } else if (isRunning && currentMode === 'focus') {
+                    calloutLeft.textContent = `CRAFTING #${blockNum} (${Math.round(progressPct)}%)`;
+                    calloutLeft.className = 'font-bold text-terracotta uppercase';
+                    calloutRight.textContent = `${nextIndex} / 15 LAID`;
+                } else {
+                    calloutLeft.textContent = `NEXT: BLOCK #${blockNum}`;
+                    calloutLeft.className = 'font-bold text-ink uppercase';
+                    calloutRight.textContent = `${nextIndex} / 15 LAID`;
+                }
+            }
+        }
+
+        function spawnCozyConstructionDust() {
+            const fxLayer = document.getElementById('zg-fx-layer');
+            if (!fxLayer || !isRunning || currentMode !== 'focus') return;
+
+            const totalBlocks = state.completedBlocks || 0;
+            const nextIndex = totalBlocks % 15;
+            const coords = ZIGGURAT_BLOCK_COORDS[nextIndex] || ZIGGURAT_BLOCK_COORDS[0];
+            const pct = totalModeSeconds > 0
+                ? Math.min(100, Math.max(0, ((totalModeSeconds - remainingSeconds) / totalModeSeconds) * 100))
+                : 0;
+            const fillHeight = (coords.h * pct) / 100;
+            const surfaceY = coords.y + (coords.h - fillHeight);
+
+            const svgNs = 'http://www.w3.org/2000/svg';
+            const mote = document.createElementNS(svgNs, 'circle');
+            const startX = coords.x + 8 + Math.random() * (coords.w - 16);
+            const r = 1.6 + Math.random() * 1.4;
+            const colors = ['#E59838', '#F4C26B', '#E04F33', '#FFF8E7'];
+
+            mote.setAttribute('cx', startX);
+            mote.setAttribute('cy', surfaceY);
+            mote.setAttribute('r', r);
+            mote.setAttribute('fill', colors[Math.floor(Math.random() * colors.length)]);
+            mote.setAttribute('stroke', '#181816');
+            mote.setAttribute('stroke-width', '0.5');
+            fxLayer.appendChild(mote);
+
+            const driftX = (Math.random() - 0.5) * 14;
+            const riseY = -12 - Math.random() * 14;
+
+            if (mote.animate) {
+                const anim = mote.animate([
+                    { transform: 'translate(0px, 0px) scale(0.7)', opacity: 0.95 },
+                    { transform: `translate(${driftX * 0.6}px, ${riseY * 0.5}px) scale(1.1)`, opacity: 0.8 },
+                    { transform: `translate(${driftX}px, ${riseY}px) scale(0.3)`, opacity: 0 }
+                ], { duration: 1250, easing: 'ease-out' });
+                anim.onfinish = () => mote.remove();
+            } else {
+                setTimeout(() => mote.remove(), 1250);
+            }
+        }
+
+        function triggerBlockCreateAnimation(coords, isCapstone = false) {
+            const fxLayer = document.getElementById('zg-fx-layer');
+            const svgEl = document.getElementById('ziggurat-svg');
+            if (!fxLayer || !svgEl) return;
+
+            const svgNs = 'http://www.w3.org/2000/svg';
+
+            // 1. Subtle architectural impact jolt on the Ziggurat
+            svgEl.classList.remove('svg-impact-jolt');
+            void svgEl.offsetWidth;
+            svgEl.classList.add('svg-impact-jolt');
+
+            // 2. Expanding blueprint shockwave frame around the newly laid stone
+            const shockRect = document.createElementNS(svgNs, 'rect');
+            shockRect.setAttribute('x', coords.x);
+            shockRect.setAttribute('y', coords.y);
+            shockRect.setAttribute('width', coords.w);
+            shockRect.setAttribute('height', coords.h);
+            shockRect.setAttribute('rx', '1');
+            shockRect.setAttribute('fill', isCapstone ? '#E59838' : '#3B8A64');
+            shockRect.setAttribute('fill-opacity', '0.45');
+            shockRect.setAttribute('stroke', isCapstone ? '#E04F33' : '#181816');
+            shockRect.setAttribute('stroke-width', '2');
+            fxLayer.appendChild(shockRect);
+
+            if (shockRect.animate) {
+                const anim = shockRect.animate([
+                    { transform: 'translate(0px, 0px) scale(1)', opacity: 0.9 },
+                    { transform: 'translate(-8px, -5px) scale(1.3, 1.45)', opacity: 0 }
+                ], { duration: 600, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+                anim.onfinish = () => shockRect.remove();
+            } else {
+                setTimeout(() => shockRect.remove(), 600);
+            }
+
+            // 3. Rising golden & stone mortar sparks
+            const sparkColors = ['#E59838', '#E04F33', '#3B8A64', '#FCFBF8'];
+            const particleCount = isCapstone ? 22 : 14;
+            for (let p = 0; p < particleCount; p++) {
+                const spark = document.createElementNS(svgNs, 'rect');
+                const size = 3 + (p % 3);
+                const startX = coords.x + (coords.w * ((p + 0.5) / particleCount));
+                const startY = coords.y + (p % 2 === 0 ? 2 : coords.h - 2);
+                spark.setAttribute('x', startX);
+                spark.setAttribute('y', startY);
+                spark.setAttribute('width', size);
+                spark.setAttribute('height', size);
+                spark.setAttribute('fill', sparkColors[p % sparkColors.length]);
+                spark.setAttribute('stroke', '#181816');
+                spark.setAttribute('stroke-width', '0.9');
+                fxLayer.appendChild(spark);
+
+                const angle = (-Math.PI / 2) + ((Math.random() - 0.5) * 2.1);
+                const dist = 16 + Math.random() * (isCapstone ? 34 : 22);
+                const dx = Math.cos(angle) * dist;
+                const dy = Math.sin(angle) * dist;
+                const rot = (Math.random() - 0.5) * 220;
+
+                if (spark.animate) {
+                    const pAnim = spark.animate([
+                        { transform: 'translate(0px, 0px) rotate(0deg) scale(1)', opacity: 1 },
+                        { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(0.3)`, opacity: 0 }
+                    ], { duration: 550 + Math.random() * 250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+                    pAnim.onfinish = () => spark.remove();
+                } else {
+                    setTimeout(() => spark.remove(), 650);
+                }
+            }
+        }
+
+        function triggerBlockShatterAnimation(coords) {
+            const fxLayer = document.getElementById('zg-fx-layer');
+            const svgEl = document.getElementById('ziggurat-svg');
+            const crackPath = document.getElementById('zg-shattered-crack');
+            if (!fxLayer || !svgEl) return;
+
+            const svgNs = 'http://www.w3.org/2000/svg';
+
+            // 1. Impact jolt on the Ziggurat & animated crack propagation
+            svgEl.classList.remove('svg-impact-jolt');
+            void svgEl.offsetWidth;
+            svgEl.classList.add('svg-impact-jolt');
+
+            if (crackPath) {
+                crackPath.classList.remove('crack-draw-anim');
+                void crackPath.offsetWidth;
+                crackPath.classList.add('crack-draw-anim');
+            }
+
+            // 2. Red fracture flash on the shattered block
+            const flashRect = document.createElementNS(svgNs, 'rect');
+            flashRect.setAttribute('x', coords.x);
+            flashRect.setAttribute('y', coords.y);
+            flashRect.setAttribute('width', coords.w);
+            flashRect.setAttribute('height', coords.h);
+            flashRect.setAttribute('fill', '#E04F33');
+            flashRect.setAttribute('stroke', '#181816');
+            flashRect.setAttribute('stroke-width', '2');
+            fxLayer.appendChild(flashRect);
+
+            if (flashRect.animate) {
+                const fAnim = flashRect.animate([
+                    { opacity: 0.9 },
+                    { opacity: 0 }
+                ], { duration: 380, easing: 'ease-out' });
+                fAnim.onfinish = () => flashRect.remove();
+            } else {
+                setTimeout(() => flashRect.remove(), 380);
+            }
+
+            // 3. Jagged stone shards exploding outward and tumbling down to the ground baseline (y=162)
+            const shardShapes = [
+                '0,0 12,2 8,11 -2,9',
+                '0,0 14,-2 11,10 2,12',
+                '2,0 11,4 6,13 -3,8',
+                '0,2 10,0 13,9 3,11'
+            ];
+            const shardColors = ['#E04F33', '#FCFBF8', '#EFECE4', '#E59838'];
+            const totalShards = 10;
+
+            for (let s = 0; s < totalShards; s++) {
+                const shard = document.createElementNS(svgNs, 'polygon');
+                const startX = coords.x + 6 + ((coords.w - 12) * (s / (totalShards - 1)));
+                const startY = coords.y + 4 + (s % 2) * 10;
+                shard.setAttribute('points', shardShapes[s % shardShapes.length]);
+                shard.setAttribute('fill', shardColors[s % shardColors.length]);
+                shard.setAttribute('stroke', '#181816');
+                shard.setAttribute('stroke-width', '1.2');
+                fxLayer.appendChild(shard);
+
+                const spreadX = ((s / (totalShards - 1)) - 0.5) * 68 + (Math.random() - 0.5) * 16;
+                const peakY = -10 - Math.random() * 14;
+                const fallDistance = Math.max(14, 156 - startY);
+                const spin = (spreadX >= 0 ? 1 : -1) * (140 + Math.random() * 180);
+
+                if (shard.animate) {
+                    const sAnim = shard.animate([
+                        { transform: `translate(${startX}px, ${startY}px) rotate(0deg) scale(1)`, opacity: 1, offset: 0 },
+                        { transform: `translate(${startX + spreadX * 0.45}px, ${startY + peakY}px) rotate(${spin * 0.4}deg) scale(1)`, opacity: 1, offset: 0.3 },
+                        { transform: `translate(${startX + spreadX}px, ${startY + fallDistance}px) rotate(${spin}deg) scale(0.75)`, opacity: 0.85, offset: 0.82 },
+                        { transform: `translate(${startX + spreadX * 1.08}px, ${startY + fallDistance}px) rotate(${spin * 1.05}deg) scale(0.5)`, opacity: 0, offset: 1 }
+                    ], {
+                        duration: 780 + Math.random() * 220,
+                        easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+                    });
+                    sAnim.onfinish = () => shard.remove();
+                } else {
+                    setTimeout(() => shard.remove(), 850);
+                }
+            }
         }
 
         function renderTasksList() {
@@ -1682,6 +2507,7 @@
                 const isMe = m.id === state.myMemberId;
                 let statusBadgeClass = 'bg-paperDark text-inkMuted border-ink/40';
                 if (m.status === 'FOCUSING') statusBadgeClass = 'bg-terracotta text-paper border-ink';
+                else if (m.status === 'BLOCK LOST') statusBadgeClass = 'bg-terracotta/20 text-terracotta border-terracotta';
                 else if (m.status === 'ON BREAK') statusBadgeClass = 'bg-sage-300 text-ink border-ink';
 
                 const card = document.createElement('div');
@@ -1779,8 +2605,15 @@
         window.executeResetStats = async function() {
             closeResetStatsModal();
             state.completedBlocks = 0;
+            state.failedBlocks = 0;
+            state.currentStreak = 0;
+            state.bestStreak = 0;
             state.totalStudyMinutes = 0;
             state.cyclePosition = 1;
+            lastBlockWasLost = false;
+            lastLostStreakCount = 0;
+            justLaidBlockIndex = null;
+            window.dismissBlockLostBanner();
             persistLocalState();
             renderZigguratAndStats();
             renderTimerUI();
