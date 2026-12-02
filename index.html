@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZIGURATTAMI // Pomodoro Study Architecture</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for synthesized tactile chimes (no external audio URLs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Space Grotesk, Instrument Serif, Space Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: '#F7F5F0',
+                        paperDark: '#EFECE4',
+                        paperCard: '#FCFBF8',
+                        ink: '#181816',
+                        inkMuted: '#65625A',
+                        hairline: '#D8D4CC',
+                        terracotta: '#E04F33',
+                        sage: {
+                            100: '#DCECE3',
+                            300: '#94C9AE',
+                            500: '#3B8A64',
+                            700: '#1D593D',
+                        },
+                        amberWarm: '#E59838',
+                        cobalt: '#2046C7'
+                    },
+                    fontFamily: {
+                        sans: ['Space Grotesk', 'sans-serif'],
+                        serif: ['Instrument Serif', 'serif'],
+                        mono: ['Space Mono', 'monospace'],
+                    },
+                    boxShadow: {
+                        'tactile': '3px 3px 0px 0px #181816',
+                        'tactile-sm': '2px 2px 0px 0px #181816',
+                        'tactile-lg': '5px 5px 0px 0px #181816',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F7F5F0;
+            color: #181816;
+            font-family: 'Space Grotesk', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            background-image: radial-gradient(#D8D4CC 0.75px, transparent 0.75px);
+            background-size: 20px 20px;
+        }
+        input, textarea, pre, code {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #EFECE4;
+            border-left: 1px solid #181816;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #181816;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #E04F33;
+        }
+        .btn-tactile {
+            border: 1px solid #181816;
+            box-shadow: 2px 2px 0px 0px #181816;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+        }
+        .btn-tactile:hover:not(:disabled) {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0px 0px #181816;
+        }
+        .btn-tactile:active:not(:disabled) {
+            transform: translate(1px, 1px);
+            box-shadow: 0px 0px 0px 0px #181816;
+        }
+        .btn-tactile:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .blueprint-grid {
+            background-image:
+                linear-gradient(to right, rgba(24, 24, 22, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(24, 24, 22, 0.06) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .ziggurat-block {
+            transition: fill 0.35s ease, opacity 0.35s ease, transform 0.25s ease;
+        }
+        @keyframes pulseRing {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+        .timer-running-pulse {
+            animation: pulseRing 1.8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-terracotta selection:text-white pb-12">
+
+    <!-- TOP EDITORIAL HEADER (FARFLUNG STYLE) -->
+    <header class="bg-paper border-b border-ink sticky top-0 z-30">
+        <!-- Coordinate Metadata Strip -->
+        <div class="border-b border-ink/20 bg-paperDark px-3 sm:px-6 lg:px-8 py-1 flex items-center justify-between text-[10px] sm:text-[11px] font-mono text-inkMuted uppercase tracking-wider">
+            <div class="flex items-center gap-3">
+                <span>ZIGURATTAMI // POMODORO STUDY ARCHITECTURE</span>
+                <span class="hidden md:inline">CYCLE: 25M FOCUS &bull; 5M BREAK &bull; 15M LONG</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1.5 text-ink font-bold">
+                    <span id="status-dot" class="w-2 h-2 rounded-full bg-sage-500 border border-ink inline-block animate-pulse"></span>
+                    <span id="sync-status-label">SOLO: LOCAL</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Main Header -->
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+            <a href="?" onclick="goSoloMode(event)" class="flex items-center gap-3 group">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 bg-terracotta text-paper border border-ink shadow-tactile-sm flex items-center justify-center font-mono font-bold text-base sm:text-lg group-hover:bg-ink transition">
+                    ZG
+                </div>
+                <div>
+                    <div class="flex items-baseline gap-2">
+                        <h1 class="font-bold text-xl sm:text-2xl tracking-tight text-ink uppercase leading-none">
+                            Zigur<span class="font-serif italic font-normal capitalize text-2xl sm:text-3xl text-terracotta">attami</span>
+                        </h1>
+                        <span id="header-mode-badge" class="hidden sm:inline-block font-mono text-[10px] uppercase px-1.5 py-0.5 bg-paperDark border border-ink text-ink">
+                            STUDY TIMER
+                        </span>
+                    </div>
+                    <p class="text-[11px] font-mono text-inkMuted hidden md:block mt-0.5">
+                        Build your study ziggurat block by block &mdash; Solo or via private group link
+                    </p>
+                </div>
+            </a>
+
+            <!-- Global Actions -->
+            <div class="flex items-center gap-2">
+                <!-- Sound Toggle -->
+                <button id="sound-toggle-btn" onclick="toggleSound()" title="Toggle completion chime"
+                    class="btn-tactile inline-flex items-center justify-center w-9 h-9 rounded text-xs font-mono bg-paperCard text-ink hover:bg-paperDark">
+                    <i id="sound-icon" class="fa-solid fa-volume-high text-ink"></i>
+                </button>
+
+                <!-- Share Room Button (Visible when in a shared room) -->
+                <button id="header-share-btn" onclick="shareOrCopyRoomLink()"
+                    class="hidden btn-tactile inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded text-xs font-mono font-bold uppercase tracking-wider bg-amberWarm/30 hover:bg-amberWarm/50 text-ink">
+                    <i class="fa-solid fa-share-nodes text-[11px]"></i>
+                    <span>Share Room</span>
+                </button>
+
+                <!-- Create / Join Study Room -->
+                <button onclick="openRoomModal()"
+                    class="btn-tactile inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded text-xs font-mono font-bold uppercase tracking-wider bg-terracotta text-paper">
+                    <i class="fa-solid fa-users"></i>
+                    <span id="header-room-btn-text">Study Room</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================================= -->
+    <!-- MAIN WORKSPACE (Immediate Access on Load — Solo or Private Room Sync)     -->
+    <!-- ========================================================================= -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col gap-5">
+
+        <!-- ROOM NOT FOUND BANNER (Shown if an invalid ?room=ID was opened) -->
+        <div id="not-found-alert" class="hidden p-4 bg-terracotta/10 border-2 border-terracotta shadow-tactile rounded-md flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <div class="w-8 h-8 bg-terracotta text-paper border border-ink flex items-center justify-center shrink-0 mt-0.5">
+                    <i class="fa-solid fa-link-slash text-sm"></i>
+                </div>
+                <div>
+                    <h3 class="font-mono text-xs font-bold uppercase text-terracotta">STUDY ROOM NOT FOUND OR DELETED</h3>
+                    <p class="text-xs text-ink mt-0.5 leading-relaxed">
+                        The private study room in this link no longer exists. You are now in <strong>Solo Study Mode</strong>, or you can create a new shared room anytime.
+                    </p>
+                </div>
+            </div>
+            <button onclick="dismissNotFoundAlert()" class="text-ink hover:text-terracotta p-1 shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- SHARED STUDY ROOM BANNER (Visible only when inside ?room=zg_...) -->
+        <div id="shared-room-banner" class="hidden bg-paperCard border border-ink shadow-tactile rounded-md p-4 sm:p-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span class="font-mono text-[10px] uppercase tracking-widest px-1.5 py-0.5 bg-sage-100 border border-ink text-ink font-bold">
+                            <i class="fa-solid fa-lock text-[9px] mr-1"></i>PRIVATE STUDY ROOM
+                        </span>
+                        <span id="current-room-id-badge" class="px-1.5 py-0.5 text-[10px] font-mono bg-paperDark text-inkMuted border border-ink/30"></span>
+                    </div>
+                    <h2 id="current-room-title" class="font-bold text-ink text-xl sm:text-2xl leading-tight truncate">Study Session</h2>
+                    <p id="current-room-goal" class="text-xs text-inkMuted font-mono mt-1">
+                        Share the link so study partners can join with their name and build the ziggurat together.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button onclick="shareOrCopyRoomLink()" class="btn-tactile flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded text-xs font-mono font-bold uppercase bg-amberWarm/30 hover:bg-amberWarm/50 text-ink">
+                        <i class="fa-solid fa-link text-[11px]"></i>
+                        <span>Copy Invite Link</span>
+                    </button>
+                    <button onclick="goSoloMode()" title="Leave room and return to Solo Mode" class="btn-tactile inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded text-xs font-mono font-bold uppercase bg-paper hover:bg-paperDark text-ink">
+                        <i class="fa-solid fa-arrow-right-from-bracket text-[11px]"></i>
+                        <span>Leave</span>
+                    </button>
+                    <button onclick="confirmDeleteRoom()" title="Permanently delete this study room" class="btn-tactile inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded text-xs font-mono font-bold uppercase bg-paper hover:bg-terracotta hover:text-paper text-ink">
+                        <i class="fa-solid fa-trash-can text-[11px]"></i>
+                        <span class="hidden sm:inline">Delete</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN 12-COLUMN EDITORIAL GRID -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT / PRIMARY COLUMN (7 cols): POMODORO TIMER + ZIGGURAT MONUMENT -->
+            <section class="lg:col-span-7 space-y-5">
+
+                <!-- MODULE 01: POMODORO CHRONOMETER -->
+                <div class="bg-paperCard border border-ink shadow-tactile rounded-md overflow-hidden">
+                    <!-- Header Strip -->
+                    <div class="bg-paperDark border-b border-ink px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-ink text-paper">01</span>
+                            <h2 class="font-mono text-xs font-bold uppercase tracking-wider text-ink">
+                                Pomodoro Chronometer
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="cycle-counter-pill" class="font-mono text-[10px] font-bold px-2 py-0.5 bg-paper border border-ink text-ink">
+                                CYCLE 1 / 4
+                            </span>
+                            <button onclick="openSettingsModal()" title="Customize timer durations"
+                                class="px-2 py-0.5 font-mono text-[10px] font-bold uppercase bg-paper hover:bg-ink hover:text-paper border border-ink rounded transition">
+                                <i class="fa-solid fa-sliders mr-1"></i>Durations
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mode Switcher Tabs (Focus / Short Break / Long Break) -->
+                    <div class="p-4 sm:p-6">
+                        <div class="grid grid-cols-3 gap-2 bg-paperDark p-1.5 rounded border border-ink mb-6">
+                            <button id="mode-btn-focus" onclick="switchTimerMode('focus')"
+                                class="py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 bg-terracotta text-paper border border-ink shadow-tactile-sm">
+                                <i class="fa-solid fa-fire text-[10px]"></i>
+                                <span>Focus</span>
+                            </button>
+                            <button id="mode-btn-short" onclick="switchTimerMode('short')"
+                                class="py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 text-ink hover:bg-paper">
+                                <i class="fa-solid fa-mug-hot text-[10px]"></i>
+                                <span>Short Break</span>
+                            </button>
+                            <button id="mode-btn-long" onclick="switchTimerMode('long')"
+                                class="py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 text-ink hover:bg-paper">
+                                <i class="fa-solid fa-couch text-[10px]"></i>
+                                <span>Long Break</span>
+                            </button>
+                        </div>
+
+                        <!-- Active Task Banner inside Timer -->
+                        <div id="active-task-display" class="mb-5 px-3.5 py-2.5 rounded bg-paper border border-ink/50 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="font-mono text-[10px] font-bold uppercase px-1.5 py-0.5 bg-amberWarm/30 border border-ink text-ink shrink-0">
+                                    STUDYING
+                                </span>
+                                <span id="active-task-title-text" class="text-xs sm:text-sm font-bold text-ink truncate">
+                                    General Focus Session
+                                </span>
+                            </div>
+                            <span id="active-task-pomo-badge" class="font-mono text-[10px] text-inkMuted shrink-0">
+                                0 blocks
+                            </span>
+                        </div>
+
+                        <!-- Tactile Clock Dial Display -->
+                        <div id="clock-face-container" class="blueprint-grid border-2 border-ink rounded-md bg-paper p-6 sm:p-8 text-center relative shadow-tactile-sm">
+                            <!-- Corner Calibration Marks -->
+                            <span class="absolute top-2 left-2.5 font-mono text-[9px] text-inkMuted uppercase" id="clock-status-tag">READY // STANDBY</span>
+                            <span class="absolute top-2 right-2.5 font-mono text-[9px] text-inkMuted uppercase" id="clock-preset-tag">25:00 STD</span>
+
+                            <div id="timer-display" class="font-mono font-bold text-6xl sm:text-7xl md:text-8xl tracking-tight text-ink my-2 tabular-nums leading-none">
+                                25:00
+                            </div>
+
+                            <!-- Linear Hairline Progress Bar -->
+                            <div class="w-full h-3 bg-paperDark border border-ink rounded-sm overflow-hidden mt-5">
+                                <div id="timer-progress-bar" class="h-full bg-terracotta transition-all duration-300" style="width: 0%;"></div>
+                            </div>
+
+                            <!-- Quick +/- Minute Adjusters (Enabled when paused) -->
+                            <div class="flex items-center justify-center gap-2 mt-3">
+                                <button onclick="adjustMinutes(-5)" class="px-2 py-0.5 font-mono text-[10px] border border-ink/40 bg-paperCard hover:bg-ink hover:text-paper rounded transition">-5m</button>
+                                <button onclick="adjustMinutes(-1)" class="px-2 py-0.5 font-mono text-[10px] border border-ink/40 bg-paperCard hover:bg-ink hover:text-paper rounded transition">-1m</button>
+                                <button onclick="adjustMinutes(1)" class="px-2 py-0.5 font-mono text-[10px] border border-ink/40 bg-paperCard hover:bg-ink hover:text-paper rounded transition">+1m</button>
+                                <button onclick="adjustMinutes(5)" class="px-2 py-0.5 font-mono text-[10px] border border-ink/40 bg-paperCard hover:bg-ink hover:text-paper rounded transition">+5m</button>
+                            </div>
+                        </div>
+
+                        <!-- Main Transport Controls -->
+                        <div class="grid grid-cols-12 gap-2.5 mt-5">
+                            <button id="start-pause-btn" onclick="toggleTimer()"
+                                class="col-span-8 btn-tactile py-3.5 px-4 rounded bg-terracotta text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5">
+                                <i id="start-pause-icon" class="fa-solid fa-play"></i>
+                                <span id="start-pause-label">Start Focus</span>
+                            </button>
+                            <button onclick="resetCurrentTimer()" title="Reset timer (R)"
+                                class="col-span-2 btn-tactile py-3.5 rounded bg-paper hover:bg-paperDark text-ink font-mono text-xs font-bold uppercase flex items-center justify-center">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                            <button onclick="skipToNextPhase()" title="Complete / Skip phase"
+                                class="col-span-2 btn-tactile py-3.5 rounded bg-paper hover:bg-paperDark text-ink font-mono text-xs font-bold uppercase flex items-center justify-center">
+                                <i class="fa-solid fa-forward-step"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="px-4 py-2 bg-paperDark border-t border-ink flex flex-wrap items-center justify-between text-[10px] font-mono text-inkMuted gap-2">
+                        <span>SHORTCUTS: [SPACE] START/PAUSE &bull; [R] RESET</span>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer text-ink font-bold">
+                            <input type="checkbox" id="auto-advance-checkbox" onchange="toggleAutoAdvance()" class="accent-terracotta w-3.5 h-3.5 border border-ink">
+                            <span>AUTO-ADVANCE PHASES</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- MODULE 02: THE STEPPED ZIGGURAT MONUMENT (ARCHITECTURAL PROGRESS) -->
+                <div class="bg-paperCard border border-ink shadow-tactile rounded-md overflow-hidden">
+                    <div class="bg-paperDark border-b border-ink px-4 sm:px-5 py-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-ink text-paper">02</span>
+                            <h3 class="font-bold text-ink text-sm uppercase tracking-tight">
+                                Study Ziggurat <span class="font-serif italic font-normal capitalize text-lg text-terracotta">Elevation Monument</span>
+                            </h3>
+                        </div>
+                        <span id="ziggurat-rank-badge" class="font-mono text-[10px] font-bold uppercase px-2 py-0.5 bg-amberWarm/30 border border-ink text-ink">
+                            TIER 0 // FOUNDATION
+                        </span>
+                    </div>
+
+                    <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+                        <!-- Stepped SVG Ziggurat Diagram (15 stone blocks across 5 tiers) -->
+                        <div class="sm:col-span-7 bg-paper blueprint-grid border border-ink rounded p-3 flex flex-col items-center justify-center">
+                            <svg id="ziggurat-svg" viewBox="0 0 320 175" class="w-full max-w-[300px] h-auto overflow-visible" aria-label="Stepped Study Ziggurat">
+                                <!-- Ground Baseline -->
+                                <line x1="10" y1="162" x2="310" y2="162" stroke="#181816" stroke-width="2" />
+                                <text x="16" y="172" font-family="Space Mono, monospace" font-size="7" fill="#65625A">ELEVATION +0.00M // 15 STONE BLOCKS PER MONUMENT</text>
+
+                                <!-- Tier 1: Base Foundation (5 blocks: indices 0..4) -->
+                                <rect id="zg-block-0" x="25"  y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-1" x="79"  y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-2" x="133" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-3" x="187" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-4" x="241" y="136" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+
+                                <!-- Tier 2: Lower Terrace (4 blocks: indices 5..8) -->
+                                <rect id="zg-block-5" x="52"  y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-6" x="106" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-7" x="160" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-8" x="214" y="110" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+
+                                <!-- Tier 3: Middle Terrace (3 blocks: indices 9..11) -->
+                                <rect id="zg-block-9"  x="79"  y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-10" x="133" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-11" x="187" y="84" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+
+                                <!-- Tier 4: Upper Terrace (2 blocks: indices 12..13) -->
+                                <rect id="zg-block-12" x="106" y="58" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <rect id="zg-block-13" x="160" y="58" width="54" height="24" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+
+                                <!-- Tier 5: Summit Sanctuary Capstone (1 block: index 14) -->
+                                <rect id="zg-block-14" x="133" y="30" width="54" height="26" rx="1" stroke="#181816" stroke-width="1.5" fill="#FCFBF8" class="ziggurat-block" />
+                                <!-- Sanctuary Portal Detail -->
+                                <rect x="152" y="40" width="16" height="16" fill="none" stroke="#181816" stroke-width="1.2" />
+                                <!-- Summit Beacon -->
+                                <circle id="zg-sun-beacon" cx="160" cy="16" r="6" fill="#FCFBF8" stroke="#181816" stroke-width="1.5" />
+                            </svg>
+                        </div>
+
+                        <!-- Telemetry Stats -->
+                        <div class="sm:col-span-5 space-y-2.5">
+                            <div class="p-3 rounded bg-paper border border-ink">
+                                <div class="font-mono text-[10px] uppercase text-inkMuted">BLOCKS LAID (POMODOROS)</div>
+                                <div class="flex items-baseline justify-between mt-0.5">
+                                    <span id="stat-total-blocks" class="font-mono font-bold text-2xl text-ink">0</span>
+                                    <span id="stat-monuments-count" class="font-mono text-[10px] px-1.5 py-0.5 bg-sage-100 border border-ink text-ink font-bold">0 MONUMENTS</span>
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded bg-paper border border-ink">
+                                <div class="font-mono text-[10px] uppercase text-inkMuted">DEEP STUDY TIME</div>
+                                <div class="mt-0.5">
+                                    <span id="stat-total-minutes" class="font-mono font-bold text-xl text-terracotta">0m</span>
+                                </div>
+                            </div>
+
+                            <button onclick="openResetStatsModal()" class="w-full btn-tactile py-1.5 px-3 rounded bg-paper hover:bg-paperDark text-[10px] font-mono font-bold uppercase text-inkMuted hover:text-ink">
+                                <i class="fa-solid fa-broom mr-1"></i>Reset Personal Counter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- RIGHT / SECONDARY COLUMN (5 cols): STUDY SYLLABUS + SHARED STUDY ROOM ROSTER -->
+            <aside class="lg:col-span-5 space-y-5">
+
+                <!-- MODULE 03: STUDY SYLLABUS / TASK QUEUE -->
+                <div class="bg-paperCard border border-ink shadow-tactile rounded-md overflow-hidden">
+                    <div class="bg-paperDark border-b border-ink px-4 py-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-ink text-paper">03</span>
+                            <h3 class="font-mono text-xs font-bold uppercase tracking-wider text-ink">
+                                Study Syllabus &amp; Tasks
+                            </h3>
+                        </div>
+                        <span id="tasks-count-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 bg-paper border border-ink text-ink">
+                            0 TASKS
+                        </span>
+                    </div>
+
+                    <div class="p-4">
+                        <!-- Add Study Task Form -->
+                        <form onsubmit="handleAddTask(event)" class="flex gap-1.5 mb-3">
+                            <input type="text" id="new-task-input" required maxlength="65" placeholder="Add topic (e.g. Ch. 3 Calculus)..."
+                                class="flex-1 min-w-0 px-3 py-2 text-xs bg-paper border border-ink rounded focus:outline-none focus:ring-2 focus:ring-terracotta">
+                            <select id="new-task-est" title="Estimated Pomodoros"
+                                class="px-2 py-2 text-xs font-mono font-bold bg-paper border border-ink rounded focus:outline-none">
+                                <option value="1">1&times;</option>
+                                <option value="2" selected>2&times;</option>
+                                <option value="3">3&times;</option>
+                                <option value="4">4&times;</option>
+                                <option value="6">6&times;</option>
+                            </select>
+                            <button type="submit" class="btn-tactile px-3 py-2 rounded bg-ink hover:bg-terracotta text-paper text-xs font-mono font-bold uppercase shrink-0">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </form>
+
+                        <!-- Inline Confirm Remove Task Banner (Zero alert/confirm) -->
+                        <div id="remove-task-banner" role="alert" class="hidden mb-3 p-2.5 rounded bg-terracotta/10 border-2 border-terracotta shadow-tactile-sm">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs text-ink truncate">
+                                    Delete <strong id="remove-task-banner-name"></strong>?
+                                </p>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="cancelRemoveTask()" class="btn-tactile px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-paper text-ink">
+                                        No
+                                    </button>
+                                    <button type="button" onclick="confirmRemoveTask()" class="btn-tactile px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-terracotta text-paper">
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Task List -->
+                        <div id="tasks-list" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                            <!-- Dynamically populated -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODULE 04: LIVE STUDY ROOM ROSTER (OR SOLO INVITE CARD) -->
+                <div class="bg-paperCard border border-ink shadow-tactile rounded-md overflow-hidden">
+                    <div class="bg-paperDark border-b border-ink px-4 py-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 bg-ink text-paper">04</span>
+                            <h3 class="font-mono text-xs font-bold uppercase tracking-wider text-ink">
+                                Co-Study Room Roster
+                            </h3>
+                        </div>
+                        <span id="room-members-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 bg-paper border border-ink text-ink">
+                            SOLO
+                        </span>
+                    </div>
+
+                    <!-- State A: Solo Mode Prompt to Create/Join a Room -->
+                    <div id="solo-room-cta" class="p-4 space-y-3">
+                        <p class="text-xs text-inkMuted leading-relaxed">
+                            Want to study alongside friends? Create a <strong>Private Study Room</strong> and share the link. Everyone joins with just their name (no login) and sees each other's live Ziggurat progress.
+                        </p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="openRoomModal('create')" class="btn-tactile py-2 px-3 rounded bg-terracotta text-paper text-xs font-mono font-bold uppercase flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-plus text-[10px]"></i>
+                                <span>Create Room</span>
+                            </button>
+                            <button onclick="openRoomModal('join')" class="btn-tactile py-2 px-3 rounded bg-paper hover:bg-paperDark text-ink text-xs font-mono font-bold uppercase flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-key text-[10px]"></i>
+                                <span>Enter Code</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- State B: Inside Private Study Room (?room=zg_...) -->
+                    <div id="shared-room-roster-panel" class="hidden p-4 space-y-3">
+                        <!-- Join / Update Name in Room -->
+                        <form onsubmit="handleJoinOrUpdateRoomMember(event)" class="flex gap-1.5">
+                            <input type="text" id="member-name-input" required maxlength="30" placeholder="Your Name (e.g. Marco)..."
+                                class="flex-1 min-w-0 px-3 py-1.5 text-xs font-mono bg-paper border border-ink rounded focus:outline-none focus:ring-2 focus:ring-cobalt">
+                            <button type="submit" id="member-join-btn" class="btn-tactile px-3 py-1.5 rounded bg-cobalt text-paper text-xs font-mono font-bold uppercase shrink-0">
+                                Join
+                            </button>
+                        </form>
+
+                        <!-- Inline Confirm Remove Member Banner -->
+                        <div id="remove-member-banner" role="alert" class="hidden p-2.5 rounded bg-terracotta/10 border-2 border-terracotta shadow-tactile-sm">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs text-ink truncate">
+                                    Remove <strong id="remove-member-banner-name"></strong>?
+                                </p>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="cancelRemoveMember()" class="btn-tactile px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-paper text-ink">
+                                        No
+                                    </button>
+                                    <button type="button" onclick="confirmRemoveMember()" class="btn-tactile px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-terracotta text-paper">
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Roster List -->
+                        <div id="room-members-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+                            <!-- Dynamically populated -->
+                        </div>
+                    </div>
+                </div>
+
+            </aside>
+        </div>
+    </main>
+
+    <!-- MODAL: CREATE OR JOIN PRIVATE STUDY ROOM -->
+    <div id="room-modal" class="fixed inset-0 z-50 hidden bg-ink/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-paperCard border-2 border-ink max-w-md w-full shadow-tactile-lg rounded-md overflow-hidden">
+            <div class="bg-paperDark border-b border-ink px-5 py-3 flex items-center justify-between">
+                <h3 class="font-mono text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 bg-terracotta border border-ink inline-block"></span>
+                    CO-STUDY PRIVATE ROOM
+                </h3>
+                <button onclick="closeRoomModal()" class="text-ink hover:text-terracotta p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <!-- Create New Room Form -->
+                <form onsubmit="handleCreateStudyRoom(event)" class="space-y-3">
+                    <div class="font-mono text-[11px] font-bold uppercase text-terracotta">OPTION A // CREATE NEW ROOM</div>
+                    <div>
+                        <label class="block font-mono text-[10px] font-bold uppercase text-ink mb-1">Session Title *</label>
+                        <input type="text" id="new-room-title" required maxlength="55" placeholder="e.g. Finals Week Deep Focus"
+                            class="w-full px-3 py-2 rounded bg-paper border border-ink text-sm focus:outline-none focus:ring-2 focus:ring-terracotta">
+                    </div>
+                    <div>
+                        <label class="block font-mono text-[10px] font-bold uppercase text-ink mb-1">Your Name *</label>
+                        <input type="text" id="new-room-creator" required maxlength="30" placeholder="e.g. Elena"
+                            class="w-full px-3 py-2 rounded bg-paper border border-ink text-sm font-mono focus:outline-none focus:ring-2 focus:ring-terracotta">
+                    </div>
+                    <button type="submit" class="w-full btn-tactile py-2.5 rounded text-xs font-mono font-bold uppercase bg-terracotta text-paper">
+                        Create Room &amp; Get Link &rarr;
+                    </button>
+                </form>
+
+                <div class="border-t border-ink/20 pt-4">
+                    <!-- Join Existing Room by Code/Link -->
+                    <form onsubmit="handleOpenExistingRoomCode(event)" class="space-y-2.5">
+                        <div class="font-mono text-[11px] font-bold uppercase text-cobalt">OPTION B // JOIN VIA LINK OR CODE</div>
+                        <div class="flex gap-2">
+                            <input type="text" id="join-room-code-input" required placeholder="Paste link or zg_... code"
+                                class="flex-1 min-w-0 px-3 py-2 text-xs font-mono bg-paper border border-ink rounded focus:outline-none focus:ring-2 focus:ring-cobalt">
+                            <button type="submit" class="btn-tactile px-4 py-2 rounded bg-ink text-paper text-xs font-mono font-bold uppercase shrink-0">
+                                Open
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: TIMER DURATION SETTINGS -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-ink/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-paperCard border-2 border-ink max-w-md w-full shadow-tactile-lg rounded-md overflow-hidden">
+            <div class="bg-paperDark border-b border-ink px-5 py-3 flex items-center justify-between">
+                <h3 class="font-mono text-xs font-bold uppercase tracking-wider text-ink flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-terracotta"></i>
+                    TIMER &amp; CYCLE CONFIGURATION
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-ink hover:text-terracotta p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+            <form onsubmit="handleSaveSettings(event)" class="p-5 space-y-4">
+                <!-- Quick Presets -->
+                <div>
+                    <span class="block font-mono text-[10px] font-bold uppercase text-inkMuted mb-1.5">QUICK ARCHITECTURAL PRESETS</span>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="applyDurationPreset(25, 5, 15)" class="btn-tactile py-2 px-2 rounded bg-paper hover:bg-amberWarm/30 text-[11px] font-mono font-bold text-ink">
+                            25 / 5 / 15<br><span class="text-[9px] text-inkMuted font-normal">Classic</span>
+                        </button>
+                        <button type="button" onclick="applyDurationPreset(50, 10, 20)" class="btn-tactile py-2 px-2 rounded bg-paper hover:bg-amberWarm/30 text-[11px] font-mono font-bold text-ink">
+                            50 / 10 / 20<br><span class="text-[9px] text-inkMuted font-normal">Deep Work</span>
+                        </button>
+                        <button type="button" onclick="applyDurationPreset(15, 3, 10)" class="btn-tactile py-2 px-2 rounded bg-paper hover:bg-amberWarm/30 text-[11px] font-mono font-bold text-ink">
+                            15 / 3 / 10<br><span class="text-[9px] text-inkMuted font-normal">Sprint</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-mono text-[10px] font-bold uppercase text-ink mb-1">Focus (min)</label>
+                        <input type="number" id="setting-focus-min" min="1" max="120" required
+                            class="w-full px-3 py-2 rounded bg-paper border border-ink text-sm font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-mono text-[10px] font-bold uppercase text-ink mb-1">Short (min)</label>
+                        <input type="number" id="setting-short-min" min="1" max="60" required
+                            class="w-full px-3 py-2 rounded bg-paper border border-ink text-sm font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-mono text-[10px] font-bold uppercase text-ink mb-1">Long (min)</label>
+                        <input type="number" id="setting-long-min" min="1" max="90" required
+                            class="w-full px-3 py-2 rounded bg-paper border border-ink text-sm font-mono font-bold">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-ink/20">
+                    <button type="button" onclick="closeSettingsModal()" class="btn-tactile px-4 py-2 rounded text-xs font-mono font-bold uppercase bg-paper text-ink">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-tactile px-5 py-2 rounded text-xs font-mono font-bold uppercase bg-ink text-paper">
+                        Apply Durations
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRM DELETE STUDY ROOM -->
+    <div id="delete-room-modal" class="fixed inset-0 z-50 hidden bg-ink/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-paperCard border-2 border-ink max-w-md w-full p-6 shadow-tactile-lg rounded-md">
+            <div class="w-11 h-11 bg-terracotta text-paper border border-ink shadow-tactile-sm flex items-center justify-center text-lg mb-4">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-ink uppercase mb-1">Delete this study room?</h3>
+            <p class="text-xs font-mono text-inkMuted mb-5 leading-relaxed">
+                You are about to permanently delete <strong id="delete-modal-room-name" class="text-ink"></strong> for all participants. Anyone with the link will no longer be able to access it.
+            </p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button onclick="closeDeleteRoomModal()" class="btn-tactile px-4 py-2 rounded text-xs font-mono font-bold uppercase bg-paper text-ink">
+                    Cancel
+                </button>
+                <button onclick="executeDeleteRoom()" class="btn-tactile px-5 py-2 rounded text-xs font-mono font-bold uppercase bg-terracotta text-paper">
+                    Confirm Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRM RESET PERSONAL STATS -->
+    <div id="reset-stats-modal" class="fixed inset-0 z-50 hidden bg-ink/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="bg-paperCard border-2 border-ink max-w-md w-full p-6 shadow-tactile-lg rounded-md">
+            <div class="w-11 h-11 bg-amberWarm/40 text-ink border border-ink shadow-tactile-sm flex items-center justify-center text-lg mb-4">
+                <i class="fa-solid fa-broom"></i>
+            </div>
+            <h3 class="text-lg font-bold text-ink uppercase mb-1">Reset your Ziggurat counter?</h3>
+            <p class="text-xs font-mono text-inkMuted mb-5 leading-relaxed">
+                This will reset your personal completed Pomodoro blocks and total study minutes back to zero.
+            </p>
+            <div class="flex items-center justify-end gap-2.5">
+                <button onclick="closeResetStatsModal()" class="btn-tactile px-4 py-2 rounded text-xs font-mono font-bold uppercase bg-paper text-ink">
+                    Cancel
+                </button>
+                <button onclick="executeResetStats()" class="btn-tactile px-5 py-2 rounded text-xs font-mono font-bold uppercase bg-terracotta text-paper">
+                    Reset Counter
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" class="fixed bottom-5 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- APPLICATION LOGIC & FIREBASE FIRESTORE -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ============================================================================
+        // 1. FIREBASE CONFIGURATION (Same project as Meetami/Giftami, isolated path)
+        // ============================================================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'teamsync-multi-team-planner';
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyAgbZZEvFzPRaWzO9pG-BzMmWpRSw45j_M",
+            authDomain: "meetami-1.firebaseapp.com",
+            projectId: "meetami-1",
+            storageBucket: "meetami-1.firebasestorage.app",
+            messagingSenderId: "797279267926",
+            appId: "1:797279267926:web:0a8a50871f2c8553c01ff7",
+            measurementId: "G-E7631KZM85"
+        };
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : defaultFirebaseConfig;
+
+        // ============================================================================
+        // 2. STATE MANAGEMENT (SOLO LOCALSTORAGE + OPTIONAL PRIVATE ROOM SYNC)
+        // ============================================================================
+        const STORAGE_KEY = 'zigurattami_state_v1';
+
+        let state = {
+            durations: { focus: 25, short: 5, long: 15 },
+            autoAdvance: false,
+            soundEnabled: true,
+            completedBlocks: 0,
+            totalStudyMinutes: 0,
+            cyclePosition: 1, // 1..4 before long break
+            tasks: [],
+            activeTaskId: null,
+            myMemberId: null,
+            myMemberName: ''
+        };
+
+        // Timer Runtime State
+        let currentMode = 'focus'; // 'focus' | 'short' | 'long'
+        let remainingSeconds = 25 * 60;
+        let totalModeSeconds = 25 * 60;
+        let isRunning = false;
+        let timerInterval = null;
+        let endTimestamp = null;
+
+        // Pending inline removals
+        let pendingRemoveTaskId = null;
+        let pendingRemoveMemberId = null;
+
+        // Firebase / Room State
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let currentRoomId = null;
+        let currentRoomData = null;
+        let unsubscribeCurrentRoom = null;
+        let useLocalRoomFallback = false;
+        let localRoomsCache = {};
+
+        // ============================================================================
+        // 3. INITIALIZATION & PERSISTENCE
+        // ============================================================================
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = { ...state, ...parsed };
+                }
+            } catch (e) {
+                console.warn("Could not read localStorage:", e);
+            }
+            remainingSeconds = state.durations[currentMode] * 60;
+            totalModeSeconds = remainingSeconds;
+        }
+
+        function persistLocalState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                // Ignore storage quota errors
+            }
+        }
+
+        async function initApp() {
+            loadLocalState();
+            setupKeyboardShortcuts();
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const roomFromUrl = urlParams.get('room');
+            currentRoomId = roomFromUrl ? roomFromUrl.trim() : null;
+
+            renderAll();
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user && currentRoomId) {
+                        subscribeToStudyRoom(currentRoomId);
+                    }
+                });
+            } catch (err) {
+                console.warn("Firebase offline fallback:", err.message);
+                useLocalRoomFallback = true;
+                if (currentRoomId) {
+                    subscribeToStudyRoom(currentRoomId);
+                }
+            }
+        }
+
+        // ============================================================================
+        // 4. SYNTHESIZED SOUND ENGINE (TONE.JS + WEB AUDIO FALLBACK)
+        // ============================================================================
+        async function playCompletionChime(completedPhase) {
+            if (!state.soundEnabled) return;
+            try {
+                if (typeof Tone !== 'undefined') {
+                    await Tone.start();
+                    const synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.9 }
+                    }).toDestination();
+                    synth.volume.value = -6;
+
+                    const now = Tone.now();
+                    if (completedPhase === 'focus') {
+                        // Warm ascending triad celebrating a completed Ziggurat block
+                        synth.triggerAttackRelease("C5", "8n", now);
+                        synth.triggerAttackRelease("E5", "8n", now + 0.14);
+                        synth.triggerAttackRelease("G5", "4n", now + 0.28);
+                    } else {
+                        // Gentle double bell signaling break is over
+                        synth.triggerAttackRelease("G4", "8n", now);
+                        synth.triggerAttackRelease("C5", "4n", now + 0.18);
+                    }
+                }
+            } catch (err) {
+                console.warn("Audio chime skipped:", err);
+            }
+        }
+
+        window.toggleSound = function() {
+            state.soundEnabled = !state.soundEnabled;
+            persistLocalState();
+            renderHeaderState();
+            if (state.soundEnabled) {
+                playCompletionChime('short');
+                showToast("Sound chimes enabled", "info");
+            } else {
+                showToast("Sound muted", "info");
+            }
+        };
+
+        // ============================================================================
+        // 5. POMODORO CHRONOMETER ENGINE
+        // ============================================================================
+        window.switchTimerMode = function(mode, autoStart = false) {
+            stopTimerInterval();
+            currentMode = mode;
+            totalModeSeconds = state.durations[mode] * 60;
+            remainingSeconds = totalModeSeconds;
+            renderTimerUI();
+            syncMyStatusToRoom();
+
+            if (autoStart) {
+                startTimer();
+            }
+        };
+
+        window.toggleTimer = function() {
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        };
+
+        function startTimer() {
+            if (isRunning) return;
+            if (remainingSeconds <= 0) {
+                remainingSeconds = state.durations[currentMode] * 60;
+                totalModeSeconds = remainingSeconds;
+            }
+            isRunning = true;
+            endTimestamp = Date.now() + remainingSeconds * 1000;
+
+            timerInterval = setInterval(() => {
+                const diff = Math.round((endTimestamp - Date.now()) / 1000);
+                if (diff <= 0) {
+                    remainingSeconds = 0;
+                    renderTimerUI();
+                    handlePhaseComplete();
+                } else {
+                    remainingSeconds = diff;
+                    renderTimerUI();
+                }
+            }, 250);
+
+            renderTimerUI();
+            syncMyStatusToRoom();
+        }
+
+        function pauseTimer() {
+            stopTimerInterval();
+            renderTimerUI();
+            syncMyStatusToRoom();
+        }
+
+        function stopTimerInterval() {
+            isRunning = false;
+            endTimestamp = null;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        window.resetCurrentTimer = function() {
+            stopTimerInterval();
+            totalModeSeconds = state.durations[currentMode] * 60;
+            remainingSeconds = totalModeSeconds;
+            renderTimerUI();
+            syncMyStatusToRoom();
+            showToast("Timer reset", "info");
+        };
+
+        window.skipToNextPhase = function() {
+            stopTimerInterval();
+            handlePhaseComplete(true);
+        };
+
+        window.adjustMinutes = function(delta) {
+            if (isRunning) {
+                showToast("Pause timer first to adjust minutes", "warning");
+                return;
+            }
+            const currentMins = Math.round(remainingSeconds / 60);
+            const nextMins = Math.max(1, Math.min(120, currentMins + delta));
+            remainingSeconds = nextMins * 60;
+            totalModeSeconds = remainingSeconds;
+            renderTimerUI();
+        };
+
+        window.toggleAutoAdvance = function() {
+            const cb = document.getElementById('auto-advance-checkbox');
+            state.autoAdvance = Boolean(cb.checked);
+            persistLocalState();
+        };
+
+        async function handlePhaseComplete(wasSkipped = false) {
+            stopTimerInterval();
+            const finishedMode = currentMode;
+
+            if (!wasSkipped) {
+                playCompletionChime(finishedMode);
+            }
+
+            if (finishedMode === 'focus') {
+                // Lay a new stone block on the Ziggurat!
+                const focusedMinutes = Math.max(1, Math.round(totalModeSeconds / 60));
+                state.completedBlocks += 1;
+                state.totalStudyMinutes += focusedMinutes;
+
+                // Increment active task progress if selected
+                if (state.activeTaskId) {
+                    const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+                    if (activeTask) {
+                        activeTask.completedPomos = (activeTask.completedPomos || 0) + 1;
+                    }
+                }
+
+                // Determine if next phase is Long Break (every 4th block) or Short Break
+                const isLongBreakDue = state.cyclePosition >= 4;
+                if (isLongBreakDue) {
+                    state.cyclePosition = 1;
+                } else {
+                    state.cyclePosition += 1;
+                }
+
+                persistLocalState();
+                renderZigguratAndStats();
+                renderTasksList();
+
+                const nextPhase = isLongBreakDue ? 'long' : 'short';
+                showToast(
+                    wasSkipped
+                        ? `Block added! Switching to ${isLongBreakDue ? 'Long' : 'Short'} Break.`
+                        : `Stone block laid! Take a ${isLongBreakDue ? 'Long' : 'Short'} Break.`,
+                    "success"
+                );
+                window.switchTimerMode(nextPhase, state.autoAdvance);
+            } else {
+                // Break finished -> back to Focus
+                showToast("Break complete! Ready for the next Focus block.", "info");
+                window.switchTimerMode('focus', state.autoAdvance);
+            }
+        }
+
+        function setupKeyboardShortcuts() {
+            window.addEventListener('keydown', (e) => {
+                const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    window.toggleTimer();
+                } else if (e.key === 'r' || e.key === 'R') {
+                    window.resetCurrentTimer();
+                }
+            });
+        }
+
+        // ============================================================================
+        // 6. STUDY SYLLABUS / TASKS MANAGEMENT
+        // ============================================================================
+        window.handleAddTask = function(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-task-input');
+            const estSelect = document.getElementById('new-task-est');
+            const title = input.value.trim();
+            const estPomos = parseInt(estSelect.value, 10) || 2;
+            if (!title) return;
+
+            const newTask = {
+                id: 'tsk_' + Math.random().toString(36).substring(2, 9),
+                title,
+                estPomos,
+                completedPomos: 0,
+                done: false
+            };
+
+            state.tasks.unshift(newTask);
+            if (!state.activeTaskId) {
+                state.activeTaskId = newTask.id;
+            }
+
+            input.value = '';
+            persistLocalState();
+            renderTasksList();
+            renderTimerUI();
+            syncMyStatusToRoom();
+        };
+
+        window.selectActiveTask = function(taskId) {
+            state.activeTaskId = (state.activeTaskId === taskId) ? null : taskId;
+            persistLocalState();
+            renderTasksList();
+            renderTimerUI();
+            syncMyStatusToRoom();
+        };
+
+        window.toggleTaskDone = function(taskId, e) {
+            if (e) e.stopPropagation();
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            task.done = !task.done;
+            if (task.done && state.activeTaskId === taskId) {
+                const nextOpen = state.tasks.find(t => !t.done && t.id !== taskId);
+                state.activeTaskId = nextOpen ? nextOpen.id : null;
+            }
+            persistLocalState();
+            renderTasksList();
+            renderTimerUI();
+            syncMyStatusToRoom();
+        };
+
+        window.promptRemoveTask = function(taskId, e) {
+            if (e) e.stopPropagation();
+            const task = state.tasks.find(t => t.id === taskId);
+            if (!task) return;
+            pendingRemoveTaskId = taskId;
+            document.getElementById('remove-task-banner-name').textContent = `"${task.title}"`;
+            document.getElementById('remove-task-banner').classList.remove('hidden');
+        };
+
+        window.cancelRemoveTask = function() {
+            pendingRemoveTaskId = null;
+            document.getElementById('remove-task-banner').classList.add('hidden');
+        };
+
+        window.confirmRemoveTask = function() {
+            const id = pendingRemoveTaskId;
+            window.cancelRemoveTask();
+            if (!id) return;
+            state.tasks = state.tasks.filter(t => t.id !== id);
+            if (state.activeTaskId === id) {
+                state.activeTaskId = state.tasks.length > 0 ? state.tasks[0].id : null;
+            }
+            persistLocalState();
+            renderTasksList();
+            renderTimerUI();
+            syncMyStatusToRoom();
+        };
+
+        // ============================================================================
+        // 7. PRIVATE CO-STUDY ROOMS (NO LOGIN, ?room=zg_... FIREBASE SYNC)
+        // ============================================================================
+        function getRoomDocRef(roomId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'zigurattami_rooms', roomId);
+        }
+
+        function subscribeToStudyRoom(roomId) {
+            if (unsubscribeCurrentRoom) {
+                unsubscribeCurrentRoom();
+                unsubscribeCurrentRoom = null;
+            }
+
+            if (useLocalRoomFallback) {
+                if (localRoomsCache[roomId]) {
+                    currentRoomData = localRoomsCache[roomId];
+                    renderRoomUI();
+                } else {
+                    currentRoomId = null;
+                    updateUrlParam(null);
+                    document.getElementById('not-found-alert').classList.remove('hidden');
+                    renderRoomUI();
+                }
+                return;
+            }
+
+            if (!currentUser) return;
+
+            unsubscribeCurrentRoom = onSnapshot(
+                getRoomDocRef(roomId),
+                (docSnap) => {
+                    if (!docSnap.exists()) {
+                        currentRoomId = null;
+                        currentRoomData = null;
+                        updateUrlParam(null);
+                        document.getElementById('not-found-alert').classList.remove('hidden');
+                        renderRoomUI();
+                        return;
+                    }
+                    currentRoomData = docSnap.data();
+                    renderRoomUI();
+                },
+                (err) => {
+                    console.error("Room sync error:", err);
+                    showToast("Error syncing study room", "error");
+                }
+            );
+        }
+
+        async function saveRoomData() {
+            if (!currentRoomData || !currentRoomData.id) return;
+            if (useLocalRoomFallback) {
+                localRoomsCache[currentRoomData.id] = currentRoomData;
+                renderRoomUI();
+                return;
+            }
+            if (!currentUser) return;
+            try {
+                await setDoc(getRoomDocRef(currentRoomData.id), currentRoomData);
+            } catch (err) {
+                console.error("Room save error:", err);
+            }
+        }
+
+        window.handleCreateStudyRoom = async function(e) {
+            e.preventDefault();
+            const titleInput = document.getElementById('new-room-title');
+            const creatorInput = document.getElementById('new-room-creator');
+            const title = titleInput.value.trim();
+            const creatorName = creatorInput.value.trim();
+            if (!title || !creatorName) return;
+
+            const newId = 'zg_' + Math.random().toString(36).substring(2, 10);
+            const memberId = state.myMemberId || ('m_' + Math.random().toString(36).substring(2, 9));
+
+            state.myMemberId = memberId;
+            state.myMemberName = creatorName;
+            persistLocalState();
+
+            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+            const newRoom = {
+                id: newId,
+                title,
+                createdAt: Date.now(),
+                members: {
+                    [memberId]: {
+                        id: memberId,
+                        name: creatorName,
+                        status: getMyLiveStatusLabel(),
+                        topic: activeTask ? activeTask.title : 'General Study',
+                        blocks: state.completedBlocks,
+                        updatedAt: Date.now()
+                    }
+                }
+            };
+
+            currentRoomId = newId;
+            currentRoomData = newRoom;
+            updateUrlParam(newId);
+            await saveRoomData();
+
+            titleInput.value = '';
+            creatorInput.value = '';
+            closeRoomModal();
+            subscribeToStudyRoom(newId);
+            showToast(`Study room "${title}" created!`, "success");
+        };
+
+        window.handleOpenExistingRoomCode = function(e) {
+            e.preventDefault();
+            const input = document.getElementById('join-room-code-input');
+            const raw = input.value.trim();
+            if (!raw) return;
+
+            let extractedId = raw;
+            try {
+                if (raw.includes('room=')) {
+                    const url = new URL(raw.startsWith('http') ? raw : 'https://dummy.local/' + raw);
+                    extractedId = url.searchParams.get('room') || raw;
+                }
+            } catch (err) {
+                const match = raw.match(/room=([a-zA-Z0-9_-]+)/);
+                if (match) extractedId = match[1];
+            }
+
+            extractedId = extractedId.trim();
+            if (!extractedId) return;
+
+            input.value = '';
+            closeRoomModal();
+            currentRoomId = extractedId;
+            updateUrlParam(extractedId);
+            subscribeToStudyRoom(extractedId);
+        };
+
+        window.handleJoinOrUpdateRoomMember = async function(e) {
+            e.preventDefault();
+            if (!currentRoomData) return;
+            const input = document.getElementById('member-name-input');
+            const name = input.value.trim();
+            if (!name) return;
+
+            const memberId = state.myMemberId || ('m_' + Math.random().toString(36).substring(2, 9));
+            state.myMemberId = memberId;
+            state.myMemberName = name;
+            persistLocalState();
+
+            if (!currentRoomData.members) currentRoomData.members = {};
+            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+
+            currentRoomData.members[memberId] = {
+                id: memberId,
+                name,
+                status: getMyLiveStatusLabel(),
+                topic: activeTask ? activeTask.title : 'General Study',
+                blocks: state.completedBlocks,
+                updatedAt: Date.now()
+            };
+
+            await saveRoomData();
+            showToast(`Synced as "${name}"`, "success");
+        };
+
+        function getMyLiveStatusLabel() {
+            if (!isRunning) return 'STANDBY';
+            if (currentMode === 'focus') return 'FOCUSING';
+            return 'ON BREAK';
+        }
+
+        async function syncMyStatusToRoom() {
+            if (!currentRoomId || !currentRoomData || !state.myMemberId || !state.myMemberName) return;
+            if (!currentRoomData.members) currentRoomData.members = {};
+
+            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+            currentRoomData.members[state.myMemberId] = {
+                id: state.myMemberId,
+                name: state.myMemberName,
+                status: getMyLiveStatusLabel(),
+                topic: activeTask ? activeTask.title : 'General Study',
+                blocks: state.completedBlocks,
+                updatedAt: Date.now()
+            };
+            await saveRoomData();
+        }
+
+        window.promptRemoveMember = function(memberId) {
+            const member = currentRoomData?.members?.[memberId];
+            if (!member) return;
+            pendingRemoveMemberId = memberId;
+            document.getElementById('remove-member-banner-name').textContent = member.name;
+            document.getElementById('remove-member-banner').classList.remove('hidden');
+        };
+
+        window.cancelRemoveMember = function() {
+            pendingRemoveMemberId = null;
+            document.getElementById('remove-member-banner').classList.add('hidden');
+        };
+
+        window.confirmRemoveMember = async function() {
+            const id = pendingRemoveMemberId;
+            window.cancelRemoveMember();
+            if (!id || !currentRoomData?.members?.[id]) return;
+
+            const removedName = currentRoomData.members[id].name;
+            delete currentRoomData.members[id];
+            await saveRoomData();
+            showToast(`Removed "${removedName}" from room`, "info");
+        };
+
+        window.goSoloMode = function(e) {
+            if (e) e.preventDefault();
+            if (unsubscribeCurrentRoom) {
+                unsubscribeCurrentRoom();
+                unsubscribeCurrentRoom = null;
+            }
+            currentRoomId = null;
+            currentRoomData = null;
+            updateUrlParam(null);
+            renderRoomUI();
+        };
+
+        window.shareOrCopyRoomLink = async function() {
+            if (!currentRoomId) return;
+            let shareUrl = window.location.href;
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.set('room', currentRoomId);
+                shareUrl = url.toString();
+            } catch (e) {
+                shareUrl = window.location.origin + window.location.pathname + '?room=' + currentRoomId;
+            }
+
+            if (navigator.share && window.innerWidth < 640) {
+                try {
+                    await navigator.share({
+                        title: `Zigurattami // ${currentRoomData?.title || 'Study Room'}`,
+                        text: 'Join my Pomodoro study session on Zigurattami:',
+                        url: shareUrl
+                    });
+                    return;
+                } catch (err) {
+                    // Fallback to clipboard
+                }
+            }
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = shareUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showToast("Private study room link copied!", "success");
+        };
+
+        window.confirmDeleteRoom = function() {
+            if (!currentRoomData) return;
+            document.getElementById('delete-modal-room-name').textContent = `"${currentRoomData.title}"`;
+            document.getElementById('delete-room-modal').classList.remove('hidden');
+        };
+
+        window.closeDeleteRoomModal = function() {
+            document.getElementById('delete-room-modal').classList.add('hidden');
+        };
+
+        window.executeDeleteRoom = async function() {
+            const idToDelete = currentRoomId;
+            closeDeleteRoomModal();
+            if (!idToDelete) return;
+
+            if (unsubscribeCurrentRoom) {
+                unsubscribeCurrentRoom();
+                unsubscribeCurrentRoom = null;
+            }
+
+            if (useLocalRoomFallback) {
+                delete localRoomsCache[idToDelete];
+            } else if (currentUser) {
+                try {
+                    await deleteDoc(getRoomDocRef(idToDelete));
+                } catch (err) {
+                    console.error("Delete room error:", err);
+                }
+            }
+
+            currentRoomId = null;
+            currentRoomData = null;
+            updateUrlParam(null);
+            renderRoomUI();
+            showToast("Study room deleted", "info");
+        };
+
+        function updateUrlParam(roomId) {
+            try {
+                const url = new URL(window.location.href);
+                if (roomId) {
+                    url.searchParams.set('room', roomId);
+                } else {
+                    url.searchParams.delete('room');
+                }
+                window.history.replaceState({}, '', url.toString());
+            } catch (e) {
+                // Ignore sandboxed iframe history limits
+            }
+        }
+
+        // ============================================================================
+        // 8. UI RENDERING (TIMER, ZIGGURAT MONUMENT, TASKS & ROOM ROSTER)
+        // ============================================================================
+        function renderAll() {
+            renderHeaderState();
+            renderTimerUI();
+            renderZigguratAndStats();
+            renderTasksList();
+            renderRoomUI();
+        }
+
+        function renderHeaderState() {
+            const soundIcon = document.getElementById('sound-icon');
+            if (state.soundEnabled) {
+                soundIcon.className = 'fa-solid fa-volume-high text-ink';
+            } else {
+                soundIcon.className = 'fa-solid fa-volume-xmark text-terracotta';
+            }
+            const autoCb = document.getElementById('auto-advance-checkbox');
+            if (autoCb) autoCb.checked = Boolean(state.autoAdvance);
+        }
+
+        function renderTimerUI() {
+            // Mode Buttons Styling
+            const modes = ['focus', 'short', 'long'];
+            const activeStyles = {
+                focus: 'bg-terracotta text-paper border border-ink shadow-tactile-sm',
+                short: 'bg-sage-500 text-paper border border-ink shadow-tactile-sm',
+                long: 'bg-cobalt text-paper border border-ink shadow-tactile-sm'
+            };
+
+            modes.forEach(m => {
+                const btn = document.getElementById(`mode-btn-${m}`);
+                if (!btn) return;
+                if (m === currentMode) {
+                    btn.className = `py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 ${activeStyles[m]}`;
+                } else {
+                    btn.className = 'py-2 px-2 rounded text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5 text-ink hover:bg-paper';
+                }
+            });
+
+            // Clock Digits & Document Title
+            const mins = Math.floor(remainingSeconds / 60);
+            const secs = remainingSeconds % 60;
+            const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            const timerEl = document.getElementById('timer-display');
+            timerEl.textContent = formatted;
+            if (isRunning) {
+                timerEl.classList.add('timer-running-pulse');
+            } else {
+                timerEl.classList.remove('timer-running-pulse');
+            }
+
+            const modeShort = currentMode === 'focus' ? 'FOCUS' : (currentMode === 'short' ? 'BREAK' : 'REST');
+            document.title = `${formatted} [${modeShort}] // Zigurattami`;
+
+            // Progress Bar
+            const pct = totalModeSeconds > 0
+                ? Math.min(100, Math.max(0, ((totalModeSeconds - remainingSeconds) / totalModeSeconds) * 100))
+                : 0;
+            const barEl = document.getElementById('timer-progress-bar');
+            barEl.style.width = `${pct}%`;
+            if (currentMode === 'focus') {
+                barEl.className = 'h-full bg-terracotta transition-all duration-300';
+            } else if (currentMode === 'short') {
+                barEl.className = 'h-full bg-sage-500 transition-all duration-300';
+            } else {
+                barEl.className = 'h-full bg-cobalt transition-all duration-300';
+            }
+
+            // Status & Preset Tags
+            document.getElementById('clock-status-tag').textContent = isRunning
+                ? `ACTIVE // ${modeShort} IN PROGRESS`
+                : `PAUSED // ${modeShort} READY`;
+            document.getElementById('clock-preset-tag').textContent = `${state.durations[currentMode]}:00 TARGET`;
+            document.getElementById('cycle-counter-pill').textContent = `CYCLE ${state.cyclePosition} / 4`;
+
+            // Start / Pause Button
+            const spBtn = document.getElementById('start-pause-btn');
+            const spIcon = document.getElementById('start-pause-icon');
+            const spLabel = document.getElementById('start-pause-label');
+
+            if (isRunning) {
+                spBtn.className = 'col-span-8 btn-tactile py-3.5 px-4 rounded bg-ink text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5';
+                spIcon.className = 'fa-solid fa-pause';
+                spLabel.textContent = 'Pause';
+            } else {
+                const btnBg = currentMode === 'focus' ? 'bg-terracotta' : (currentMode === 'short' ? 'bg-sage-500' : 'bg-cobalt');
+                spBtn.className = `col-span-8 btn-tactile py-3.5 px-4 rounded ${btnBg} text-paper font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-2.5`;
+                spIcon.className = 'fa-solid fa-play';
+                spLabel.textContent = currentMode === 'focus' ? 'Start Focus' : 'Start Break';
+            }
+
+            // Active Task Banner
+            const activeTask = state.tasks.find(t => t.id === state.activeTaskId);
+            const taskTitleEl = document.getElementById('active-task-title-text');
+            const taskBadgeEl = document.getElementById('active-task-pomo-badge');
+            if (activeTask) {
+                taskTitleEl.textContent = activeTask.title;
+                taskBadgeEl.textContent = `${activeTask.completedPomos || 0}/${activeTask.estPomos} blocks`;
+            } else {
+                taskTitleEl.textContent = 'General Focus Session';
+                taskBadgeEl.textContent = `${state.completedBlocks} total`;
+            }
+        }
+
+        function renderZigguratAndStats() {
+            const totalBlocks = state.completedBlocks || 0;
+            const totalMins = state.totalStudyMinutes || 0;
+            const completedMonuments = Math.floor(totalBlocks / 15);
+            const currentMonumentBlocks = totalBlocks % 15;
+            // If user just finished block 15, 30, etc., show full 15/15 monument until next block starts
+            const displayFilled = (totalBlocks > 0 && currentMonumentBlocks === 0) ? 15 : currentMonumentBlocks;
+
+            // Color palette per tier
+            const tierColors = [
+                '#E59838', // Tier 1 (0..4): Warm Amber sandstone
+                '#94C9AE', // Tier 2 (5..8): Sage 300
+                '#3B8A64', // Tier 3 (9..11): Sage 500
+                '#2046C7', // Tier 4 (12..13): Cobalt
+                '#E04F33'  // Tier 5 (14): Terracotta Capstone
+            ];
+
+            for (let i = 0; i < 15; i++) {
+                const rect = document.getElementById(`zg-block-${i}`);
+                if (!rect) continue;
+                if (i < displayFilled) {
+                    let color = tierColors[0];
+                    if (i >= 14) color = tierColors[4];
+                    else if (i >= 12) color = tierColors[3];
+                    else if (i >= 9) color = tierColors[2];
+                    else if (i >= 5) color = tierColors[1];
+                    rect.setAttribute('fill', color);
+                } else {
+                    rect.setAttribute('fill', '#FCFBF8');
+                }
+            }
+
+            const beacon = document.getElementById('zg-sun-beacon');
+            if (beacon) {
+                beacon.setAttribute('fill', displayFilled === 15 ? '#E59838' : '#FCFBF8');
+            }
+
+            // Rank Badge
+            const rankBadge = document.getElementById('ziggurat-rank-badge');
+            if (displayFilled === 0) rankBadge.textContent = 'TIER 0 // FOUNDATION';
+            else if (displayFilled <= 5) rankBadge.textContent = 'TIER 1 // BASE TERRACE';
+            else if (displayFilled <= 9) rankBadge.textContent = 'TIER 2 // LOWER STEP';
+            else if (displayFilled <= 12) rankBadge.textContent = 'TIER 3 // HIGH COLONNADE';
+            else if (displayFilled <= 14) rankBadge.textContent = 'TIER 4 // UPPER SANCTUARY';
+            else rankBadge.textContent = 'TIER 5 // SUMMIT COMPLETE';
+
+            // Numeric Stats
+            document.getElementById('stat-total-blocks').textContent = totalBlocks;
+            document.getElementById('stat-monuments-count').textContent = `${completedMonuments} ${completedMonuments === 1 ? 'MONUMENT' : 'MONUMENTS'}`;
+
+            const hrs = Math.floor(totalMins / 60);
+            const remMins = totalMins % 60;
+            document.getElementById('stat-total-minutes').textContent = hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`;
+        }
+
+        function renderTasksList() {
+            const listEl = document.getElementById('tasks-list');
+            const badgeEl = document.getElementById('tasks-count-badge');
+            const openCount = state.tasks.filter(t => !t.done).length;
+            badgeEl.textContent = `${openCount} OPEN`;
+
+            if (state.tasks.length === 0) {
+                listEl.innerHTML = `<p class="font-mono text-xs text-inkMuted italic text-center py-4">No study topics queued. Add a chapter or task above.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = '';
+            state.tasks.forEach(task => {
+                const isSelected = task.id === state.activeTaskId && !task.done;
+                const row = document.createElement('div');
+                row.onclick = () => window.selectActiveTask(task.id);
+                row.className = `p-2.5 rounded border cursor-pointer transition flex items-center justify-between gap-2 ${
+                    isSelected
+                        ? 'bg-amberWarm/25 border-ink font-bold shadow-tactile-sm'
+                        : 'bg-paper hover:bg-paperDark border-ink/50'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <button type="button" onclick="toggleTaskDone('${task.id}', event)" title="Toggle complete"
+                            class="w-4 h-4 rounded-sm border border-ink flex items-center justify-center shrink-0 ${
+                                task.done ? 'bg-sage-500 text-paper' : 'bg-paperCard'
+                            }">
+                            ${task.done ? '<i class="fa-solid fa-check text-[9px]"></i>' : ''}
+                        </button>
+                        <span class="text-xs truncate ${task.done ? 'line-through text-inkMuted' : 'text-ink'}">
+                            ${escapeHtml(task.title)}
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 font-mono">
+                        <span class="px-1.5 py-0.5 text-[10px] bg-paperCard border border-ink/30 text-ink">
+                            ${task.completedPomos || 0}/${task.estPomos}
+                        </span>
+                        <button type="button" onclick="promptRemoveTask('${task.id}', event)" title="Delete task"
+                            class="p-1 text-inkMuted hover:text-terracotta transition">
+                            <i class="fa-solid fa-xmark text-[11px]"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        function renderRoomUI() {
+            const isInRoom = Boolean(currentRoomId && currentRoomData);
+            const sharedBanner = document.getElementById('shared-room-banner');
+            const soloCta = document.getElementById('solo-room-cta');
+            const rosterPanel = document.getElementById('shared-room-roster-panel');
+            const headerShareBtn = document.getElementById('header-share-btn');
+            const syncStatusLabel = document.getElementById('sync-status-label');
+            const roomMembersBadge = document.getElementById('room-members-badge');
+
+            if (!isInRoom) {
+                sharedBanner.classList.add('hidden');
+                soloCta.classList.remove('hidden');
+                rosterPanel.classList.add('hidden');
+                headerShareBtn.classList.add('hidden');
+                syncStatusLabel.textContent = 'SOLO: LOCAL';
+                roomMembersBadge.textContent = 'SOLO';
+                return;
+            }
+
+            sharedBanner.classList.remove('hidden');
+            soloCta.classList.add('hidden');
+            rosterPanel.classList.remove('hidden');
+            headerShareBtn.classList.remove('hidden');
+            syncStatusLabel.textContent = 'ROOM: LIVE';
+
+            document.getElementById('current-room-title').textContent = currentRoomData.title;
+            document.getElementById('current-room-id-badge').textContent = `ID: ${currentRoomData.id}`;
+
+            const memberInput = document.getElementById('member-name-input');
+            const memberJoinBtn = document.getElementById('member-join-btn');
+            if (state.myMemberName && !memberInput.value) {
+                memberInput.value = state.myMemberName;
+            }
+            memberJoinBtn.textContent = (state.myMemberId && currentRoomData.members?.[state.myMemberId]) ? 'Update' : 'Join';
+
+            const membersObj = currentRoomData.members || {};
+            const membersList = Object.values(membersObj).sort((a, b) => (b.blocks || 0) - (a.blocks || 0));
+            roomMembersBadge.textContent = `${membersList.length} ${membersList.length === 1 ? 'STUDENT' : 'STUDENTS'}`;
+
+            const listEl = document.getElementById('room-members-list');
+            if (membersList.length === 0) {
+                listEl.innerHTML = `<p class="font-mono text-xs text-inkMuted italic text-center py-3">Enter your name above to appear in this study room.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = '';
+            membersList.forEach(m => {
+                const isMe = m.id === state.myMemberId;
+                let statusBadgeClass = 'bg-paperDark text-inkMuted border-ink/40';
+                if (m.status === 'FOCUSING') statusBadgeClass = 'bg-terracotta text-paper border-ink';
+                else if (m.status === 'ON BREAK') statusBadgeClass = 'bg-sage-300 text-ink border-ink';
+
+                const card = document.createElement('div');
+                card.className = `p-2.5 rounded border flex items-center justify-between gap-2 ${
+                    isMe ? 'bg-cobalt/10 border-cobalt' : 'bg-paper border-ink/50'
+                }`;
+
+                card.innerHTML = `
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="font-bold text-xs text-ink truncate">${escapeHtml(m.name)}</span>
+                            ${isMe ? '<span class="font-mono text-[9px] px-1 bg-cobalt text-paper uppercase">YOU</span>' : ''}
+                            <span class="font-mono text-[9px] font-bold px-1.5 py-0.2 border uppercase ${statusBadgeClass}">
+                                ${escapeHtml(m.status || 'STANDBY')}
+                            </span>
+                        </div>
+                        <div class="text-[11px] font-mono text-inkMuted truncate mt-0.5">
+                            <i class="fa-solid fa-book-open text-[9px] mr-1"></i>${escapeHtml(m.topic || 'General Study')}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 font-mono">
+                        <span class="px-2 py-0.5 text-[10px] font-bold bg-amberWarm/30 border border-ink text-ink" title="Completed Ziggurat Blocks">
+                            ${m.blocks || 0} <i class="fa-solid fa-cubes text-[9px]"></i>
+                        </span>
+                        <button type="button" onclick="promptRemoveMember('${escapeJsString(m.id)}')" title="Remove from room"
+                            class="p-1 text-inkMuted hover:text-terracotta transition">
+                            <i class="fa-solid fa-xmark text-[11px]"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        // ============================================================================
+        // 9. MODALS & UTILITY HELPERS
+        // ============================================================================
+        window.openRoomModal = function(focusTarget = 'create') {
+            document.getElementById('room-modal').classList.remove('hidden');
+            setTimeout(() => {
+                if (focusTarget === 'join') {
+                    document.getElementById('join-room-code-input').focus();
+                } else {
+                    document.getElementById('new-room-title').focus();
+                }
+            }, 50);
+        };
+
+        window.closeRoomModal = function() {
+            document.getElementById('room-modal').classList.add('hidden');
+        };
+
+        window.openSettingsModal = function() {
+            document.getElementById('setting-focus-min').value = state.durations.focus;
+            document.getElementById('setting-short-min').value = state.durations.short;
+            document.getElementById('setting-long-min').value = state.durations.long;
+            document.getElementById('settings-modal').classList.remove('hidden');
+        };
+
+        window.closeSettingsModal = function() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        };
+
+        window.applyDurationPreset = function(f, s, l) {
+            document.getElementById('setting-focus-min').value = f;
+            document.getElementById('setting-short-min').value = s;
+            document.getElementById('setting-long-min').value = l;
+        };
+
+        window.handleSaveSettings = function(e) {
+            e.preventDefault();
+            const f = Math.max(1, Math.min(120, parseInt(document.getElementById('setting-focus-min').value, 10) || 25));
+            const s = Math.max(1, Math.min(60, parseInt(document.getElementById('setting-short-min').value, 10) || 5));
+            const l = Math.max(1, Math.min(90, parseInt(document.getElementById('setting-long-min').value, 10) || 15));
+
+            state.durations = { focus: f, short: s, long: l };
+            persistLocalState();
+            stopTimerInterval();
+            totalModeSeconds = state.durations[currentMode] * 60;
+            remainingSeconds = totalModeSeconds;
+
+            closeSettingsModal();
+            renderTimerUI();
+            showToast(`Durations updated (${f}/${s}/${l} min)`, "success");
+        };
+
+        window.openResetStatsModal = function() {
+            document.getElementById('reset-stats-modal').classList.remove('hidden');
+        };
+
+        window.closeResetStatsModal = function() {
+            document.getElementById('reset-stats-modal').classList.add('hidden');
+        };
+
+        window.executeResetStats = async function() {
+            closeResetStatsModal();
+            state.completedBlocks = 0;
+            state.totalStudyMinutes = 0;
+            state.cyclePosition = 1;
+            persistLocalState();
+            renderZigguratAndStats();
+            renderTimerUI();
+            await syncMyStatusToRoom();
+            showToast("Personal Ziggurat counter reset", "info");
+        };
+
+        window.dismissNotFoundAlert = function() {
+            document.getElementById('not-found-alert').classList.add('hidden');
+        };
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            let accentBar = 'bg-cobalt';
+            if (type === 'success') accentBar = 'bg-sage-500';
+            else if (type === 'warning') accentBar = 'bg-amberWarm';
+            else if (type === 'error') accentBar = 'bg-terracotta';
+
+            toast.className = `pointer-events-auto flex items-stretch bg-paperCard text-ink border-2 border-ink shadow-tactile text-xs font-mono transition-all duration-300 overflow-hidden max-w-sm`;
+            toast.innerHTML = `
+                <div class="w-2 ${accentBar} border-r border-ink shrink-0"></div>
+                <div class="px-3.5 py-2.5 font-bold">${escapeHtml(message)}</div>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function escapeJsString(str) {
+            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
