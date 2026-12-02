@@ -1015,6 +1015,10 @@
         let pendingRemoveTaskId = null;
         let pendingRemoveMemberId = null;
         let cozySparkTickCounter = 0;
+        let mobileBlurTimestamp = 0;
+        let mobileHiddenTimestamp = 0;
+        let mobileBlurEvalTimer = null;
+        let mobileHiddenEvalTimer = null;
 
         // Firebase & Shared Study Room State
         let db = null;
@@ -1133,11 +1137,56 @@
             }
         }
 
+        function clearMobileLeaveTimers() {
+            if (mobileBlurEvalTimer) {
+                clearTimeout(mobileBlurEvalTimer);
+                mobileBlurEvalTimer = null;
+            }
+            if (mobileHiddenEvalTimer) {
+                clearTimeout(mobileHiddenEvalTimer);
+                mobileHiddenEvalTimer = null;
+            }
+        }
+
         function setupStrictFocusGuard() {
             document.addEventListener('visibilitychange', () => {
                 if (document.hidden) {
-                    handleFocusBrokenByLeavingScreen();
+                    if (!isTouchMobileDevice()) {
+                        handleFocusBrokenByLeavingScreen();
+                        return;
+                    }
+                    if (!state.strictFocus || !isRunning || currentMode !== 'focus') return;
+
+                    mobileHiddenTimestamp = Date.now();
+                    if (mobileBlurEvalTimer) {
+                        clearTimeout(mobileBlurEvalTimer);
+                        mobileBlurEvalTimer = null;
+                    }
+
+                    if (mobileBlurTimestamp > 0) {
+                        // Power-button screen lock fires blur + hidden simultaneously (<= 45ms).
+                        // App/tab switching blurs first while visible and hides > 45ms later.
+                        const gap = Math.abs(mobileHiddenTimestamp - mobileBlurTimestamp);
+                        mobileBlurTimestamp = 0;
+                        mobileHiddenTimestamp = 0;
+                        if (gap > 45) {
+                            handleFocusBrokenByLeavingScreen();
+                        }
+                    } else {
+                        // Wait 45ms to see if window.blur follows immediately (hardware lock button);
+                        // if no blur arrives, the user switched browser tabs.
+                        mobileHiddenEvalTimer = setTimeout(() => {
+                            mobileHiddenEvalTimer = null;
+                            if (document.hidden && mobileBlurTimestamp === 0) {
+                                mobileHiddenTimestamp = 0;
+                                handleFocusBrokenByLeavingScreen();
+                            }
+                        }, 45);
+                    }
                 } else {
+                    clearMobileLeaveTimers();
+                    mobileBlurTimestamp = 0;
+                    mobileHiddenTimestamp = 0;
                     syncRunningTimerWithClock();
                     replayPendingShatterIfNeeded();
                 }
@@ -1150,10 +1199,38 @@
                 }
                 const activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
                 if (activeTag === 'SELECT') return;
-                handleFocusBrokenByLeavingScreen();
+
+                if (!isTouchMobileDevice()) {
+                    handleFocusBrokenByLeavingScreen();
+                    return;
+                }
+                if (!state.strictFocus || !isRunning || currentMode !== 'focus') return;
+
+                mobileBlurTimestamp = Date.now();
+                if (mobileHiddenTimestamp > 0) {
+                    clearMobileLeaveTimers();
+                    const gap = Math.abs(mobileBlurTimestamp - mobileHiddenTimestamp);
+                    mobileBlurTimestamp = 0;
+                    mobileHiddenTimestamp = 0;
+                    if (gap > 45) {
+                        handleFocusBrokenByLeavingScreen();
+                    }
+                } else {
+                    // Blur while page remains visible (tapping tab switcher, URL bar, notification shade, or app carousel)
+                    mobileBlurEvalTimer = setTimeout(() => {
+                        mobileBlurEvalTimer = null;
+                        if (!document.hidden) {
+                            mobileBlurTimestamp = 0;
+                            handleFocusBrokenByLeavingScreen();
+                        }
+                    }, 110);
+                }
             });
 
             window.addEventListener('focus', () => {
+                clearMobileLeaveTimers();
+                mobileBlurTimestamp = 0;
+                mobileHiddenTimestamp = 0;
                 syncRunningTimerWithClock();
                 replayPendingShatterIfNeeded();
             });
@@ -1170,8 +1247,9 @@
             if (!state.strictFocus) return;
             if (!isRunning || currentMode !== 'focus') return;
 
-            // Allow turning off / locking the screen on smartphones without breaking the block
-            if (isTouchMobileDevice()) return;
+            clearMobileLeaveTimers();
+            mobileBlurTimestamp = 0;
+            mobileHiddenTimestamp = 0;
 
             const previousStreak = state.currentStreak || 0;
             const brokenSlotIdx = (state.completedBlocks || 0) % 15;
@@ -2299,8 +2377,8 @@
                 strictBtn.disabled = !canToggleStrict;
                 if (state.strictFocus) {
                     strictBtn.className = 'btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-paper text-ink font-bold uppercase transition';
-                    strictIcon.className = onMobile ? 'fa-solid fa-mobile-screen text-sage-700' : 'fa-solid fa-eye text-terracotta';
-                    strictLabel.textContent = onMobile ? 'PHONE: SCREEN-OFF OK' : 'STRICT FOCUS: ON';
+                    strictIcon.className = onMobile ? 'fa-solid fa-mobile-screen text-terracotta' : 'fa-solid fa-eye text-terracotta';
+                    strictLabel.textContent = onMobile ? 'STRICT: SCREEN-OFF OK' : 'STRICT FOCUS: ON';
                 } else {
                     strictBtn.className = 'btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-amberWarm/35 text-ink font-bold uppercase transition';
                     strictIcon.className = 'fa-solid fa-mug-hot text-sage-700';
@@ -2312,12 +2390,12 @@
             }
 
             if (headerSubtitle) {
-                if (isTouchMobileDevice()) {
-                    headerSubtitle.textContent = 'PHONE MODE: SCREEN-OFF ALLOWED // TIMER RUNS IN BACKGROUND';
+                if (!state.strictFocus) {
+                    headerSubtitle.textContent = 'COZY FOCUS: SCREEN SWITCHING ALLOWED';
+                } else if (isTouchMobileDevice()) {
+                    headerSubtitle.textContent = 'PHONE STRICT FOCUS: SCREEN-OFF OK // TAB & APP SWITCH FORFEITS BLOCK';
                 } else {
-                    headerSubtitle.textContent = state.strictFocus
-                        ? 'STRICT FOCUS: LEAVING SCREEN FORFEITS BLOCK'
-                        : 'COZY FOCUS: SCREEN SWITCHING ALLOWED';
+                    headerSubtitle.textContent = 'STRICT FOCUS: LEAVING SCREEN FORFEITS BLOCK';
                 }
             }
 
