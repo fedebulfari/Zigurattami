@@ -1,0 +1,312 @@
+/* ============================================================================
+   ZIGURATTAMI // Phone-First Cozy Studyplace & Infinite Multiplayer Loom
+   Calm, zero-distraction design system
+   ============================================================================ */
+
+:root {
+    --cream: #FFF9F0;
+    --biscuit: #F6EAD7;
+    --cloud: #FFFDF9;
+    --cocoa: #3B2820;
+    --cocoa-muted: #7D6357;
+    --berry: #E86A58;
+    --matcha: #65AD7B;
+    --honey: #F3BA4A;
+    --lavender: #9B82D6;
+    --blush: #FAD4CE;
+}
+
+html {
+    height: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    min-height: 100dvh;
+    background-color: var(--cream);
+    color: var(--cocoa);
+    font-family: 'Fredoka', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    background-image:
+        radial-gradient(#E8D5BE 1.2px, transparent 1.2px),
+        radial-gradient(#FAD4CE 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-position: 0 0, 14px 14px;
+    overscroll-behavior-y: contain;
+}
+
+input, textarea, select, pre, code {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+/* Remove 300ms tap delay & accidental double-tap zoom on controls without blocking pinch-zoom */
+button, a, label, [role="button"] {
+    touch-action: manipulation;
+}
+
+/* Clean custom scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #F6EAD7;
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb {
+    background: #7D6357;
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #E86A58;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Safe area helpers */
+.mobile-top-safe {
+    padding-top: env(safe-area-inset-top);
+}
+.mobile-bottom-safe {
+    padding-bottom: max(0.55rem, env(safe-area-inset-bottom));
+}
+
+/* Squishy Cartoony Plush Buttons */
+.btn-plush {
+    border: 2px solid #3B2820;
+    box-shadow: 0px 3px 0px 0px #3B2820;
+    transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+.btn-plush:hover:not(:disabled) {
+    transform: translateY(-1.5px);
+    box-shadow: 0px 4.5px 0px 0px #3B2820;
+}
+.btn-plush:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0px 1px 0px 0px #3B2820;
+}
+.btn-plush:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Soft Woven Blanket Texture */
+.cozy-weave-bg {
+    background-color: #FFFDF9;
+    background-image:
+        linear-gradient(45deg, rgba(232, 106, 88, 0.035) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(243, 186, 74, 0.045) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(101, 173, 123, 0.035) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(155, 130, 214, 0.035) 75%);
+    background-size: 24px 24px;
+}
+
+/* Unlockable Infinite Ziggurat Atmospheric Sky Themes */
+.loom-sky-cottage {
+    background: linear-gradient(180deg, #FFFDF9 0%, #FFF7EA 68%, #F6EAD7 100%);
+}
+.loom-sky-clouds {
+    background: linear-gradient(180deg, #FFEBD6 0%, #FFF4E4 55%, #FBE4D8 100%);
+}
+.loom-sky-starlight {
+    background: linear-gradient(180deg, #2D2647 0%, #463A69 55%, #755C7A 85%, #F6EAD7 100%);
+}
+.loom-sky-aurora {
+    background: linear-gradient(180deg, #1E2D3D 0%, #2C535A 38%, #5D6A8A 72%, #F6EAD7 100%);
+}
+
+/* Bottom Sheet Slide-Up Transitions */
+.sheet-backdrop {
+    transition: opacity 0.2s ease;
+}
+.sheet-panel {
+    animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+@keyframes sheetSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(28px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ============================================================================
+   CALM, AMBIENT KNITTING & ZIGGURAT ANIMATIONS
+   Slow, soothing rhythms designed not to pull focus while studying
+   ============================================================================ */
+
+@keyframes knittedPatchPop {
+    0% {
+        opacity: 0;
+        transform: translateY(-18px) scale(0.82);
+    }
+    65% {
+        opacity: 1;
+        transform: translateY(2px) scale(1.04, 0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1, 1);
+    }
+}
+.knitted-patch-placed {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: knittedPatchPop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes activePatchBreath {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+}
+.knitted-active-target {
+    animation: activePatchBreath 3s infinite ease-in-out;
+}
+
+/* Slow, serene bobbing for Mochi, Fagiolino & multiplayer mini knitters */
+@keyframes cozyKnitterBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2px); }
+}
+.knitter-active-bob {
+    animation: cozyKnitterBob 2.4s infinite ease-in-out;
+}
+
+@keyframes miniKnitterBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-1.8px); }
+}
+.mini-knitter-bob {
+    animation: miniKnitterBob 2.8s infinite ease-in-out;
+}
+
+@keyframes needleClickLeft {
+    0%, 100% { transform: translate(0px, 0px); }
+    50% { transform: translate(1.2px, -1.6px); }
+}
+@keyframes needleClickRight {
+    0%, 100% { transform: translate(0px, 0px); }
+    50% { transform: translate(-1.2px, -1.6px); }
+}
+.needle-active-l {
+    animation: needleClickLeft 1.4s infinite ease-in-out;
+}
+.needle-active-r {
+    animation: needleClickRight 1.4s infinite ease-in-out;
+}
+
+@keyframes sleepyFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-1.5px); }
+}
+.knitter-sleepy-bob {
+    animation: sleepyFloat 3.6s infinite ease-in-out;
+}
+
+@keyframes yarnStrandBreath {
+    0%, 100% { stroke-opacity: 0.45; }
+    50% { stroke-opacity: 0.85; }
+}
+.yarn-strand-live {
+    animation: yarnStrandBreath 3.2s infinite ease-in-out;
+}
+
+@keyframes tasselSway {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2deg); }
+}
+.tassel-sway {
+    transform-box: fill-box;
+    transform-origin: top center;
+    animation: tasselSway 4s infinite ease-in-out;
+}
+
+@keyframes cloudDrift {
+    0%, 100% { transform: translateX(-4px); }
+    50% { transform: translateX(6px); }
+}
+.sky-cloud-drift {
+    animation: cloudDrift 9s infinite ease-in-out;
+}
+
+@keyframes starTwinkle {
+    0%, 100% { opacity: 0.35; }
+    50% { opacity: 0.9; }
+}
+.sky-star-twinkle {
+    animation: starTwinkle 4.2s infinite ease-in-out;
+}
+
+/* Pomodoro Strict Focus Unravel Feedback (only shown on Focus tab) */
+@keyframes yarnUnravelWobble {
+    0%, 100% { transform: translateX(0); }
+    15% { transform: translateX(-6px) rotate(-1deg); }
+    30% { transform: translateX(6px) rotate(1deg); }
+    45% { transform: translateX(-4px) rotate(-0.5deg); }
+    60% { transform: translateX(4px) rotate(0.5deg); }
+    80% { transform: translateX(-2px); }
+}
+.streak-broken-shake {
+    animation: yarnUnravelWobble 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes loomSnapRecoil {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-4px, 1.5px); }
+    40% { transform: translate(4px, -1.5px); }
+    60% { transform: translate(-3px, 1px); }
+}
+.ziggurat-shatter-recoil {
+    animation: loomSnapRecoil 0.5s ease-out both;
+}
+
+@keyframes cozyYarnBreath {
+    0%, 100% { opacity: 0.9; }
+    50% { opacity: 1; }
+}
+.cozy-stone-glow {
+    animation: cozyYarnBreath 3s infinite ease-in-out;
+}
+
+@keyframes cozyNeedleHalo {
+    0%, 100% { transform: scale(0.9); opacity: 0.45; }
+    50% { transform: scale(1.25); opacity: 0.8; }
+}
+.cozy-lantern-halo {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cozyNeedleHalo 2.6s infinite ease-in-out;
+}
+
+/* Respect Reduced Motion for zero visual distraction */
+@media (prefers-reduced-motion: reduce) {
+    .knitter-active-bob,
+    .mini-knitter-bob,
+    .needle-active-l,
+    .needle-active-r,
+    .knitter-sleepy-bob,
+    .knitted-active-target,
+    .yarn-strand-live,
+    .tassel-sway,
+    .sky-cloud-drift,
+    .sky-star-twinkle,
+    .cozy-stone-glow,
+    .cozy-lantern-halo {
+        animation: none !important;
+    }
+    .sheet-panel {
+        animation: none !important;
+    }
+}
