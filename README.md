@@ -58,3 +58,7 @@ python -m http.server 8080
 Then open `http://localhost:8080` on your computer or phone on the same network.
 
 To deploy, publish the repository root directly on **Netlify** (no build step required, configured via [netlify.toml](./netlify.toml)).
+
+## AI Usage
+
+100%
